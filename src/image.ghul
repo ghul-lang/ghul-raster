@@ -303,11 +303,6 @@ namespace Raster is
             od
         si
 
-        // How many rows are sampled within each pixel row of a fill. Four
-        // is enough for an edge to read as a straight line rather than as
-        // a staircase, at four times the work of none.
-        _SAMPLES: int static => 4
-
         // The polygon these points enclose, filled with the current
         // color. The last point joins the first, so a shape need not
         // repeat it, and a boundary crossed twice leaves a hole.
@@ -329,101 +324,78 @@ namespace Raster is
             let top = _clamp(ys |> reduce(ys[0], _least), 0, height)
             let bottom = _clamp(ys |> reduce(ys[0], _most) + 1.0D, 0, height)
 
-            let coverage = (0..width) |> map(_ => 0.0D) |> LIST()
+            let row = _ROW(width)
 
             for y in top..bottom do
-                // Only the columns between the outermost crossings can be
-                // covered, so only those are cleared and blended.
-                let first mut = width
-                let last mut = 0
+                row.cover(xs, ys, y)
 
-                for sample in 0.._SAMPLES do
-                    let at =
-                        cast double(y) +
-                        (cast double(sample) + 0.5D) / cast double(_SAMPLES)
+                let at mut = row.first
 
-                    let crossings = _crossings(xs, ys, at)
+                for run in row.runs do
+                    _blend_covered(row, y, at, run.from)
+                    _paint(y, run.from, run.to, current_color)
 
-                    if crossings.count >= 2 then
-                        first = Ghul.Math.min(first, _clamp(crossings[0], 0, width))
-                        last = Ghul.Math.max(last, _clamp(crossings[crossings.count - 1] + 1.0D, 0, width))
-                    fi
-
-                    let index mut = 0
-
-                    while index + 1 < crossings.count do
-                        _cover(
-                            coverage, crossings[index], crossings[index + 1]
-                        )
-
-                        index = index + 2
-                    od
+                    at = run.to
                 od
 
-                for x in first..last do
-                    blend(x, y, coverage[x] / cast double(_SAMPLES))
-
-                    coverage[x] = 0.0D
-                od
+                _blend_covered(row, y, at, row.last)
             od
         si
+
+        // Blends the pixels a row's shape covers part of, from one column up
+        // to another, and clears what the row holds for them.
+        _blend_covered(row: _ROW, y: int, from: int, to: int) is
+            for x in from..to do
+                blend(x, y, row.take(x))
+            od
+        si
+
+        // Sets the pixels of a row from one column up to another, all of
+        // them on the image, to one color.
+        _paint(
+            y: int, from: int, to: int,
+            color: (red: ubyte, green: ubyte, blue: ubyte)
+        ) is
+            let at mut = (y * width + from) * 3
+            let end = (y * width + to) * 3
+
+            while at < end do
+                _pixels[at] = color.red
+                _pixels[at + 1] = color.green
+                _pixels[at + 2] = color.blue
+
+                at = at + 3
+            od
+        si
+
+        // The columns a round shape can touch in a row, and the ones wholly
+        // inside its edge, each as the first column and one past the last.
+        // They are given how far each reaches either side of `middle`, less
+        // than zero where it doesn't reach the row. The first is widened and
+        // the second narrowed by a pixel, so that rounding can't put a pixel
+        // on the wrong side.
+        _round_columns(
+            middle: double, outer: double, inner: double
+        ) -> (first: int, last: int, inside: int, outside: int) =>
+            (let first = _column(Ghul.Math.floor(middle - outer - 0.5D) - 1.0D)
+             let last = _column(Ghul.Math.ceiling(middle + outer - 0.5D) + 2.0D)
+
+             let inside = _column(Ghul.Math.ceiling(middle - inner - 0.5D) + 1.0D)
+             let outside = _column(Ghul.Math.floor(middle + inner - 0.5D))
+
+             if inner > 0.0D /\ inside < outside then
+                 (first = first, last = last, inside = inside, outside = outside)
+             else
+                 (first = first, last = last, inside = last, outside = last)
+             fi)
+
+        _column(value: double) -> int => _clamp(value, 0, width)
 
         _least(a: double, b: double) -> double static =>
             if a < b then a else b fi
 
         _most(a: double, b: double) -> double static =>
             if a > b then a else b fi
-
-        _clamp(value: double, low: int, high: int) -> int static =>
-            (let at = cast int(Ghul.Math.floor(value))
-
-             if at < low then low elif at > high then high else at fi)
-
-        // Where the outline crosses this row, in order along it. The
-        // pairs between them are what lies inside.
-        _crossings(
-            xs: ARRAY[double], ys: ARRAY[double], at: double
-        ) -> Collections.List[double] static is
-            let found = LIST[double]()
-
-            for first in 0..xs.count do
-                let second = (first + 1) % xs.count
-
-                if (ys[first] <= at) != (ys[second] <= at) then
-                    found.add(
-                        xs[first] +
-                        (at - ys[first]) / (ys[second] - ys[first]) *
-                        (xs[second] - xs[first])
-                    )
-                fi
-            od
-
-            found.sort()
-
-            return found
-        si
-
-        // Adds what this span covers of each pixel it touches, so an edge
-        // part way across one counts for part of it.
-        _cover(coverage: LIST[double], from: double, to: double) is
-            let left = if from < 0.0D then 0.0D else from fi
-            let right =
-                if to > cast double(width) then cast double(width) else to fi
-
-            if right <= left then
-                return
-            fi
-
-            for x in cast int(Ghul.Math.floor(left))..cast int(Ghul.Math.ceiling(right)) do
-                let within =
-                    _least(right, cast double(x + 1)) -
-                    _most(left, cast double(x))
-
-                if within > 0.0D then
-                    coverage[x] = coverage[x] + within
-                fi
-            od
-        si
 
         // Every pixel joined to this one and the color it is, recolored.
         // Positions are pixels, as they are for `set_pixel`: the region is
@@ -640,6 +612,11 @@ namespace Raster is
 
             return image
         si
+
+        // The pixels, three bytes each for red, green and blue, a row at a
+        // time from the top, without copying them: what is drawn later shows
+        // in them. `rgb` gives a copy to keep.
+        pixels: ubyte[] => _pixels
 
         // A copy of the pixels, three bytes each for red, green and blue, a
         // row at a time from the top.
