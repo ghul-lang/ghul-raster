@@ -514,6 +514,69 @@ namespace Raster.Tests is
              image)
 
         @Test()
+        A_large_disc_covers_each_pixel_by_its_distance_from_the_edge() is
+            let image = IMAGE(90, 70)
+
+            image.color(0ub, 0ub, 0ub)
+            image.disc(41.3D, 30.8D, 34.6D)
+
+            for y in 0..70 do
+                for x in 0..90 do
+                    let dx = cast double(x) + 0.5D - 41.3D
+                    let dy = cast double(y) + 0.5D - 30.8D
+                    let outside = Ghul.Math.sqrt(dx * dx + dy * dy) - 34.6D
+                    let covered = Ghul.Math.max(0.0D, Ghul.Math.min(1.0D, 0.5D - outside))
+
+                    let expected = 255.0D * (1.0D - covered)
+                    let actual = cast double(image.pixel(x, y).red)
+
+                    assert Ghul.Math.abs(actual - expected) <= 1.0D
+                        else "{actual} at {x}, {y}, expected {expected}"
+                od
+            od
+        si
+
+        @Test()
+        Shapes_that_overlap_mix_in_either_order() is
+            let red = [(x = 2.0D, y = 2.0D), (x = 20.0D, y = 2.0D), (x = 20.0D, y = 12.0D), (x = 2.0D, y = 12.0D)]
+            let blue = [(x = 10.0D, y = 2.0D), (x = 30.0D, y = 2.0D), (x = 30.0D, y = 12.0D), (x = 10.0D, y = 12.0D)]
+
+            let check = (shapes: SHAPES) is
+                let image = IMAGE(32, 14)
+
+                image.fill(shapes)
+
+                assert image.pixel(5, 6) =~ (red = 200ub, green = 0ub, blue = 0ub)
+                assert image.pixel(15, 6) =~ (red = 100ub, green = 0ub, blue = 50ub)
+                assert image.pixel(25, 6) =~ (red = 0ub, green = 0ub, blue = 100ub)
+                assert image.pixel(1, 6) =~ (red = 255ub, green = 255ub, blue = 255ub)
+            si
+
+            let forwards = SHAPES()
+            forwards.add(red, 200ub, 0ub, 0ub)
+            forwards.add(blue, 0ub, 0ub, 100ub)
+            check(forwards)
+
+            let backwards = SHAPES()
+            backwards.add(blue, 0ub, 0ub, 100ub)
+            backwards.add(red, 200ub, 0ub, 0ub)
+            check(backwards)
+        si
+
+        @Test()
+        Pixels_show_what_is_drawn_later_and_a_copy_does_not() is
+            let image = IMAGE(4, 3)
+            let pixels = image.pixels
+            let copy = image.rgb()
+
+            image.set_pixel(2, 1, 10ub, 20ub, 30ub)
+
+            assert pixels.count == 36
+            assert pixels[18] == 10ub /\ pixels[19] == 20ub /\ pixels[20] == 30ub
+            assert copy[18] == 255ub
+        si
+
+        @Test()
         A_disc_is_solid_inside_and_clear_outside() is
             let image = _image()
 

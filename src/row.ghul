@@ -1,0 +1,185 @@
+namespace Raster is
+    use Collections.LIST
+    use Ghul.Pipes
+
+    // The whole number at or below a value, kept between two others.
+    _clamp(value: double, low: int, high: int) -> int =>
+        if value >= cast double(high) then
+            high
+        elif value > cast double(low) then
+            cast int(Ghul.Math.floor(value))
+        else
+            low
+        fi
+
+    // How much of each pixel in one row of an image a polygon covers. One is
+    // kept for a whole fill and used for each row in turn.
+    class _ROW is
+        // How many lines are sampled within each pixel row of a fill. Four
+        // is enough for an edge to read as a straight line rather than as
+        // a staircase, at four times the work of none.
+        SAMPLES: int static => 4
+
+        _width: int
+
+        // What is covered of each pixel outside the runs, added up over the
+        // samples.
+        _coverage: LIST[double]
+
+        // Where the outline crosses each sample, in order along it. The pairs
+        // between them are what lies inside.
+        _crossings: LIST[LIST[double]]
+
+        // The columns the polygon can touch in this row: the first, and one
+        // past the last.
+        first: int
+        last: int
+
+        // The columns it covers completely, in order, each as the first and
+        // one past the last. Most of a large shape is in these, and they need
+        // no arithmetic for each pixel.
+        runs: LIST[(from: int, to: int)]
+
+        init(width: int) is
+            _width = width
+            _coverage = repeat(0.0D, width) |> LIST()
+            _crossings = (0..SAMPLES) |> map(_ => LIST[double]()) |> LIST()
+            runs = LIST[(from: int, to: int)]()
+        si
+
+        // Works out what the polygon with these corners, in pixels, covers of
+        // row `y`.
+        cover(xs: ARRAY[double], ys: ARRAY[double], y: int) is
+            first = _width
+            last = 0
+            runs.clear()
+
+            for sample in 0..SAMPLES do
+                let crossings = _crossings[sample]
+
+                _cross(
+                    xs, ys,
+                    cast double(y) + (cast double(sample) + 0.5D) / cast double(SAMPLES),
+                    crossings
+                )
+
+                if crossings.count >= 2 then
+                    first = Ghul.Math.min(first, _clamp(crossings[0], 0, _width))
+                    last = Ghul.Math.max(last, _clamp(crossings[crossings.count - 1] + 1.0D, 0, _width))
+                fi
+            od
+
+            let pairs = _crossings[0].count / 2
+            let alike = _crossings |> all(c => c.count / 2 == pairs)
+
+            if !alike then
+                for crossings in _crossings do
+                    for pair in 0..crossings.count / 2 do
+                        _cover(crossings[pair * 2], crossings[pair * 2 + 1], 0, 0)
+                    od
+                od
+
+                return
+            fi
+
+            for pair in 0..pairs do
+                let from mut = _crossings[0][pair * 2]
+                let to mut = _crossings[0][pair * 2 + 1]
+
+                for sample in 1..SAMPLES do
+                    from = Ghul.Math.max(from, _crossings[sample][pair * 2])
+                    to = Ghul.Math.min(to, _crossings[sample][pair * 2 + 1])
+                od
+
+                let run_from mut = _clamp(Ghul.Math.ceiling(from), 0, _width)
+                let run_to mut = _clamp(to, 0, _width)
+
+                if run_from < run_to then
+                    runs.add((from = run_from, to = run_to))
+                else
+                    run_from = 0
+                    run_to = 0
+                fi
+
+                for crossings in _crossings do
+                    _cover(crossings[pair * 2], crossings[pair * 2 + 1], run_from, run_to)
+                od
+            od
+        si
+
+        // How much of a pixel outside the runs is covered, from 0 to 1, which
+        // clears it for the next row.
+        take(x: int) -> double is
+            let covered = _coverage[x]
+
+            _coverage[x] = 0.0D
+
+            return covered / cast double(SAMPLES)
+        si
+
+        _cross(
+            xs: ARRAY[double], ys: ARRAY[double], at: double, found: LIST[double]
+        ) static is
+            found.clear()
+
+            let second mut = 0
+            let first mut = xs.count - 1
+
+            while second < xs.count do
+                if (ys[first] <= at) != (ys[second] <= at) then
+                    let x =
+                        xs[first] +
+                        (at - ys[first]) / (ys[second] - ys[first]) *
+                        (xs[second] - xs[first])
+
+                    found.add(x)
+
+                    let place mut = found.count - 1
+
+                    while place > 0 /\ found[place - 1] > x do
+                        found[place] = found[place - 1]
+                        place = place - 1
+                    od
+
+                    found[place] = x
+                fi
+
+                first = second
+                second = second + 1
+            od
+        si
+
+        // Adds what this span covers of each pixel it touches, so an edge
+        // part way across one counts for part of it. The pixels from
+        // `run_from` up to `run_to` are left out.
+        _cover(from: double, to: double, run_from: int, run_to: int) is
+            let left = if from < 0.0D then 0.0D else from fi
+            let right =
+                if to > cast double(_width) then cast double(_width) else to fi
+
+            if right <= left then
+                return
+            fi
+
+            let x mut = cast int(Ghul.Math.floor(left))
+            let end = cast int(Ghul.Math.ceiling(right))
+
+            while x < end do
+                if x >= run_from /\ x < run_to then
+                    x = run_to
+                    continue
+                fi
+
+                let within =
+                    Ghul.Math.min(right, cast double(x + 1)) -
+                    Ghul.Math.max(left, cast double(x))
+
+                if within > 0.0D then
+                    _coverage[x] = _coverage[x] + within
+                fi
+
+                x = x + 1
+            od
+        si
+    si
+si

@@ -51,21 +51,60 @@ namespace Raster is
             let first = _arc_end(x, y, radius, low)
             let last = _arc_end(x, y, radius, low + span)
 
-            for py in cast int(Ghul.Math.floor(cy - down - reach))::cast int(Ghul.Math.ceiling(cy + down + reach)) do
-                for px in cast int(Ghul.Math.floor(cx - across - reach))::cast int(Ghul.Math.ceiling(cx + across + reach)) do
-                    let edge =
-                        _edge_distance(
-                            cast double(px) + 0.5D - cx,
-                            cast double(py) + 0.5D - cy,
-                            radius
-                        )
+            // A position is `f` times as far from the center as the edge is in
+            // its direction, where f squared is a dx dx + 2 b dx dy + c dy dy.
+            // f changes by at most `steepest` in a pixel, so a position
+            // further than that from the edge, for each pixel of the band the
+            // edge partly covers, is wholly inside or wholly outside.
+            let determinant = (_xx * _yy - _xy * _yx) * radius
+
+            let a = (_yy * _yy + _xy * _xy) / (determinant * determinant)
+            let b = -(_yy * _yx + _xx * _xy) / (determinant * determinant)
+            let c = (_yx * _yx + _xx * _xx) / (determinant * determinant)
+
+            let steepest = Ghul.Math.sqrt(a + c)
+            let band = if filled then 0.5D else half + 0.5D fi
+
+            let left = _column(Ghul.Math.floor(cx - across - reach))
+            let right = _column(Ghul.Math.ceiling(cx + across + reach) + 1.0D)
+
+            let top = _clamp(cy - down - reach, 0, height)
+            let bottom = _clamp(Ghul.Math.ceiling(cy + down + reach) + 1.0D, 0, height)
+
+            for py in top..bottom do
+                let dy = cast double(py) + 0.5D - cy
+
+                let columns =
+                    _round_columns(
+                        cx - b * dy / a,
+                        _half_width(a, b, c, dy, 1.0D + band * steepest),
+                        _half_width(a, b, c, dy, 1.0D - band * steepest)
+                    )
+
+                let px mut = Ghul.Math.max(left, columns.first)
+                let end = Ghul.Math.min(right, columns.last)
+
+                while px < end do
+                    if px >= columns.inside /\ px < columns.outside then
+                        let outside = Ghul.Math.min(end, columns.outside)
+
+                        if filled then
+                            _paint(py, px, outside, current_color)
+                        fi
+
+                        px = outside
+                        continue
+                    fi
+
+                    let dx = cast double(px) + 0.5D - cx
+                    let signed = _edge_distance(dx, dy, radius)
 
                     if filled then
-                        blend(px, py, 0.5D - edge.signed)
+                        blend(px, py, 0.5D - signed)
                     else
                         let away =
-                            if span >= 360.0D \/ _within(edge.angle, low, span) then
-                                Ghul.Math.abs(edge.signed)
+                            if span >= 360.0D \/ _within(_angle(dx, dy, radius), low, span) then
+                                Ghul.Math.abs(signed)
                             else
                                 _least(
                                     _point_distance(px, py, first),
@@ -75,33 +114,58 @@ namespace Raster is
 
                         blend(px, py, half + 0.5D - away)
                     fi
+
+                    px = px + 1
                 od
             od
         si
 
-        // How far an offset from the center lies outside the edge, in
-        // pixels and negative inside, and the angle it lies at in user
-        // coordinates. The distance is exact for a circle and a close
-        // estimate for an ellipse, which is all antialiasing asks of it.
-        _edge_distance(
-            dx: double, dy: double, radius: double
-        ) -> (signed: double, angle: double) =>
+        // Half the width, in the row `dy` from the center, of the ellipse of
+        // positions `f` times as far from the center as the edge, and less
+        // than zero where it doesn't reach the row.
+        _half_width(
+            a: double, b: double, c: double, dy: double, f: double
+        ) -> double static =>
+            (let square = b * dy * b * dy - a * (c * dy * dy - f * f)
+
+             if f > 0.0D /\ square > 0.0D then
+                 Ghul.Math.sqrt(square) / a
+             else
+                 -1.0D
+             fi)
+
+        // A pixel offset from the center in user coordinates, as a fraction
+        // of the radius.
+        _unit(dx: double, dy: double, radius: double) -> (x: double, y: double) =>
             (let determinant = _xx * _yy - _xy * _yx
 
-             let ux = (_yy * dx - _yx * dy) / determinant / radius
-             let uy = (_xx * dy - _xy * dx) / determinant / radius
+             (x = (_yy * dx - _yx * dy) / determinant / radius,
+              y = (_xx * dy - _xy * dx) / determinant / radius))
 
-             let f = Ghul.Math.sqrt(ux * ux + uy * uy)
+        // How far an offset from the center lies outside the edge, in
+        // pixels and negative inside. The distance is exact for a circle and
+        // a close estimate for an ellipse, which is all antialiasing asks of
+        // it.
+        _edge_distance(dx: double, dy: double, radius: double) -> double =>
+            (let determinant = _xx * _yy - _xy * _yx
+             let unit = _unit(dx, dy, radius)
+
+             let f = Ghul.Math.sqrt(unit.x * unit.x + unit.y * unit.y)
 
              if f < 0.000000001D then
-                 (signed = -radius * Ghul.Math.abs(_xx), angle = 0.0D)
+                 -radius * Ghul.Math.abs(_xx)
              else
-                 (let gx = (_yy * ux - _xy * uy) / determinant / (radius * f)
-                  let gy = (_xx * uy - _yx * ux) / determinant / (radius * f)
+                 (let gx = (_yy * unit.x - _xy * unit.y) / determinant / (radius * f)
+                  let gy = (_xx * unit.y - _yx * unit.x) / determinant / (radius * f)
 
-                  (signed = (f - 1.0D) / Ghul.Math.sqrt(gx * gx + gy * gy),
-                   angle = Ghul.Math.atan2(uy, ux) * 180.0D / Ghul.Math.pi))
+                  (f - 1.0D) / Ghul.Math.sqrt(gx * gx + gy * gy))
              fi)
+
+        // The angle an offset from the center lies at in user coordinates.
+        _angle(dx: double, dy: double, radius: double) -> double =>
+            (let unit = _unit(dx, dy, radius)
+
+             Ghul.Math.atan2(unit.y, unit.x) * 180.0D / Ghul.Math.pi)
 
         _within(angle: double, low: double, span: double) -> bool static =>
             (let past = angle - low

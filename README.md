@@ -152,6 +152,11 @@ part of the current color over what is already there, which is what a program
 drawing its own shapes needs to antialias them. A position outside the image is
 ignored by both writers.
 
+`pixels` gives the image's bytes without copying them: red, green and blue for
+each pixel, a row at a time from the top. What you draw later shows in them.
+`rgb` gives a copy in the same layout, and `IMAGE.from_rgb` makes an image from
+one.
+
 ## Writing a PNG
 
 `write` puts the image in a file, and `encode` gives the same bytes to a program
