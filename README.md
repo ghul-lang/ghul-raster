@@ -237,6 +237,35 @@ will be, for placing it. The weight follows the height unless it is given.
 The face is a Hershey stroke font, so text is drawn with the same strokes as
 everything else, and scales without a rasterizer.
 
+### Monospaced text
+
+`mono_text` draws a line of text in Fira Code, a monospaced font, for source
+code, tables and anything else whose columns have to line up:
+
+```ghul
+image.mono_text(10.0, 40.0, 24, "xs |> map(x => x * 2)")
+```
+
+The position is the left end of the baseline. The number after it is the height
+of a character's cell in pixels, which can be 16, 20, 24, 32 or 48. For any
+other height, `mono_text` throws `Ghul.ArgumentException`. A cell is half as wide
+as it is high, so `mono_text_width` returns half the height for each character.
+Draw lines of text one height apart. A quarter of the cell is below the baseline.
+
+The characters are drawn ahead of time at those sizes, so the text is always
+upright, isn't scaled, and starts at a whole pixel. The font has the printable
+ASCII characters, and any other is drawn as an empty box. For any other size, or
+for text that reads upwards, use `text` or `upward_text`.
+
+Runs of characters such as `->`, `|>` and `!=` are drawn joined, as ligatures. To
+choose which, give an `Anchor` and one of `Ligatures.OFF`, `Ligatures.USUAL` and
+`Ligatures.ALL`. `ALL` adds `=~`, `!~`, `/\` and `\/`, which look like ≈, ≉, ∧ and
+∨ when they are joined:
+
+```ghul
+image.mono_text(10.0, 40.0, 24, "a /\\ b", Anchor.LEFT, Ligatures.ALL)
+```
+
 ## Saying where an image belongs
 
 A program that draws has two outputs, and nothing in its text says where the
@@ -279,7 +308,9 @@ A host that does not honor it shows the image's text instead, as it would
 for any other value.
 
 
-## The font
+## The fonts
+
+### Hershey
 
 The Hershey Fonts were originally created by Dr. A. V. Hershey while working
 at the U. S. National Bureau of Standards. The format of the font data was
@@ -291,6 +322,27 @@ face into `src/font-data.ghul`, which is what the library reads: the compiler
 emits no embedded resources (ghul-lang/ghul#2477), and a source string works
 under WebAssembly and single-file publish, where a file beside the assembly
 does not.
+
+### Fira Code
+
+`mono_text` uses [Fira Code](https://github.com/tonsky/FiraCode) Regular 6.002,
+converted to pixels at five sizes, with only the ASCII characters and the
+ligatures. It is copyright 2014-2021 The Fira Code Project Authors, who don't
+endorse this version.
+
+The font data is under the SIL Open Font License, Version 1.1, and not this
+repository's MIT license. That covers `fonts/fira-code-*.font` and
+`src/mono-font-data.ghul`. The license is in `fonts/fira-code-OFL.txt`, and in
+`fonts/` in the package. If you distribute the library, or a program that has the
+font in it, include that file. The license doesn't apply to pictures that you
+draw with the font.
+
+The `.font` files are smaller copies of the ones in
+[ghūl OS](https://github.com/ghul-lang/ghul-os). Their format is described in its
+[fonts/FORMAT.md](https://github.com/ghul-lang/ghul-os/blob/main/fonts/FORMAT.md).
+`build/embed-mono-font.sh` compresses them into `src/mono-font-data.ghul`. A
+WebAssembly or native program only has the font in it if it calls `mono_text` or
+`mono_text_width`.
 
 ## Tests
 

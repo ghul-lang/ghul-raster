@@ -575,6 +575,94 @@ namespace Raster is
 
              total)
 
+        /// Draws a line of text in Fira Code, a monospaced font, in the current
+        /// color. (x, y) is the left end of the baseline, in user coordinates,
+        /// and goes to the nearest whole pixel. Each character takes a cell
+        /// `height` pixels high and half as wide, and a quarter of the cell is
+        /// below the baseline. Ligatures such as `->` and `|>` are drawn joined.
+        ///
+        /// The font has the printable ASCII characters. Any other is drawn as an
+        /// empty box.
+        ///
+        /// - x: where the text starts
+        /// - y: where its baseline is
+        /// - height: the height of a cell: 16, 20, 24, 32 or 48. Any other throws
+        ///   `Ghul.ArgumentException`
+        /// - letters: the text
+        mono_text(x: double, y: double, height: int, letters: string) is
+            mono_text(x, y, height, letters, Anchor.LEFT, Ligatures.USUAL)
+        si
+
+        /// Draws a line of text in Fira Code, as `mono_text` with four arguments
+        /// does.
+        ///
+        /// - x: where the text starts, is centered or ends
+        /// - y: where its baseline is
+        /// - height: the height of a cell: 16, 20, 24, 32 or 48
+        /// - letters: the text
+        /// - anchor: which part of the text is at `x`
+        mono_text(x: double, y: double, height: int, letters: string, anchor: Anchor) is
+            mono_text(x, y, height, letters, anchor, Ligatures.USUAL)
+        si
+
+        /// Draws a line of text in Fira Code, as `mono_text` with four arguments
+        /// does.
+        ///
+        /// - x: where the text starts, is centered or ends
+        /// - y: where its baseline is
+        /// - height: the height of a cell: 16, 20, 24, 32 or 48
+        /// - letters: the text
+        /// - anchor: which part of the text is at `x`
+        /// - ligatures: which ligatures to draw
+        mono_text(
+            x: double,
+            y: double,
+            height: int,
+            letters: string,
+            anchor: Anchor,
+            ligatures: Ligatures
+        ) is
+            let font = MONO_FONT.of_height(height)
+            let across = cast double(font.width * letters.length)
+
+            let before =
+                case anchor
+                when Anchor.LEFT then 0.0D
+                when Anchor.CENTER then across / 2.0D
+                when Anchor.RIGHT then across
+                esac
+
+            let left = cast int(Ghul.Math.floor(_to_pixel_x(x, y) - before + 0.5D))
+            let top = cast int(Ghul.Math.floor(_to_pixel_y(x, y) + 0.5D)) - font.baseline
+
+            let cells = font.cells(letters, ligatures)
+
+            for position in 0..cells.count do
+                let cell = cells[position]
+
+                for row in 0..font.height do
+                    for column in 0..font.width do
+                        let covered = font.coverage(cell, column, row)
+
+                        if covered > 0 then
+                            blend(
+                                left + position * font.width + column, top + row,
+                                cast double(covered) / 15.0D
+                            )
+                        fi
+                    od
+                od
+            od
+        si
+
+        /// Returns how wide `mono_text` draws some text, in pixels: half of
+        /// `height` for each character.
+        ///
+        /// - height: the height of a cell: 16, 20, 24, 32 or 48
+        /// - letters: the text
+        mono_text_width(height: int, letters: string) -> int =>
+            MONO_FONT.of_height(height).width * letters.length
+
         // The image as a PNG: signature, header, one block of image data and
         // an end marker. Each scanline carries filter byte 0, so what is
         // compressed is the pixels as they stand.
