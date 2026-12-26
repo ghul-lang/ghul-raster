@@ -64,6 +64,73 @@ namespace Raster.Tests is
     si
 
     @TestClass()
+    class MONO_FONT_Tests is
+        init() is si
+
+        @Test()
+        Every_height_has_printable_ASCII_and_the_ligatures() is
+            for height in [16, 20, 24, 32, 48] do
+                let font = MONO_FONT.of_height(height)
+
+                assert font.height == height /\ font.width * 2 == height
+
+                for code in 32::126 do
+                    assert font.cell(cast char(code)) != MONO_FONT.MISSING
+                        else "no cell for character {code} at {height}"
+                od
+
+                let plain = font.cells("a|>b", Ligatures.OFF)
+                let joined = font.cells("a|>b", Ligatures.USUAL)
+
+                assert joined.count == 4
+                assert joined[0] == plain[0] /\ joined[3] == plain[3]
+                assert joined[1] != plain[1] /\ joined[2] == joined[1] + 1
+            od
+        si
+
+        @Test()
+        The_longest_ligature_is_drawn() is
+            let font = MONO_FONT.of_height(16)
+            let cells = font.cells(">>>", Ligatures.USUAL)
+
+            assert cells[1] == cells[0] + 1 /\ cells[2] == cells[0] + 2
+            assert cells[0] != font.cells(">>", Ligatures.USUAL)[0]
+        si
+
+        @Test()
+        A_ligature_that_changes_the_look_is_only_in_all() is
+            let font = MONO_FONT.of_height(16)
+
+            assert font.cells("=~", Ligatures.USUAL) =~ font.cells("=~", Ligatures.OFF)
+            assert !(font.cells("=~", Ligatures.ALL) =~ font.cells("=~", Ligatures.OFF))
+        si
+
+        @Test()
+        A_view_moves_monospaced_text_but_does_not_scale_it() is
+            let plain = IMAGE(200, 100)
+            let viewed = IMAGE(200, 100)
+
+            viewed.view(0.0D, 0.0D, 2.0D, 10.0D)
+
+            plain.mono_text(50.0D, 60.0D, 16, "a -> b")
+            viewed.mono_text(0.5D, 4.0D, 16, "a -> b")
+
+            assert plain.rgb() |> index() |> all(b => b.value == viewed.pixels[b.index])
+            assert plain.rgb() |> any(b => b != 255ub)
+        si
+
+        @Test()
+        Text_outside_the_image_is_ignored() is
+            let image = IMAGE(20, 20)
+
+            image.mono_text(-500.0D, 10.0D, 16, "HHH")
+            image.mono_text(0.0D, 500.0D, 16, "HHH")
+
+            assert image.rgb() |> all(b => b == 255ub)
+        si
+    si
+
+    @TestClass()
     class READ_Tests is
         init() is si
 

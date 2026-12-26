@@ -12,7 +12,7 @@
     <PackageOutputPath>./nupkg</PackageOutputPath>
     <PackageProjectUrl>https://ghul.dev</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT AND OFL-1.1</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/ghul-lang/ghul-raster</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <RepositoryBranch>main</RepositoryBranch>
@@ -26,6 +26,7 @@
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
     <None Include="LICENSE*" Pack="true" PackagePath="\" />
+    <None Include="fonts/fira-code-OFL.txt" Pack="true" PackagePath="fonts" />
 
     <None Include="./images/ghul-logo-icon.png" Pack="true" PackagePath="" />
 

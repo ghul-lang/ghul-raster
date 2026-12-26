@@ -30,3 +30,6 @@ output.txt
 # per-target builds of a test, beside it
 .targets-*/
 integration-tests/*/out/
+
+# the tool build/embed-mono-font.sh builds
+build/subset-font/out/

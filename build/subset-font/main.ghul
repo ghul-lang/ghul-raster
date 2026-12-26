@@ -1,0 +1,68 @@
+// Copies a raster font with only its printable ASCII characters and its ligatures.
+//
+//   subset-font <font> <smaller font>
+//
+// The format is described in https://github.com/ghul-lang/ghul-os/blob/main/fonts/FORMAT.md.
+use default
+
+MAGIC: string => "ghul font 1\n"
+
+// The cells for characters that the font doesn't have come first.
+CELLS_BEFORE: int => 3
+FIRST: int => 0x20
+LAST: int => 0x7E
+
+subset(bytes: ubyte[]) -> ARRAY[ubyte] is
+    let number = (at: int) => (0..4) |> map(i => int(bytes[at + i]) << (i * 8)) |> sum()
+
+    assert MAGIC |> index() |> all(c => int(bytes[c.index]) == int(c.value)) else "it isn't a font"
+
+    let header = [number(MAGIC.length + i * 4) for i in 0..6]
+    let ranges_at = MAGIC.length + 24
+    let runs_at = ranges_at + header[3] * 12
+    let notice_at = runs_at + header[4] * 28
+    let cells_at = notice_at + header[5]
+    let cell_size = header[0] / 2 * header[1]
+
+    assert number(ranges_at) == FIRST /\ number(ranges_at + 4) > LAST - FIRST /\ number(ranges_at + 8) == CELLS_BEFORE
+        else "the font doesn't start with ASCII"
+
+    let cells = (0..CELLS_BEFORE + LAST - FIRST + 1) |> LIST()
+    let runs = LIST[int]()
+
+    for i in 0..header[4] do
+        let at = runs_at + i * 28
+        let first_cell = number(at + 4)
+        let length = number(at + 8)
+
+        runs.add_range([number(at), cells.count, length])
+        runs.add_range([number(at + 12 + j * 4) for j in 0..4])
+        cells.add_range((0..length) |> map(j => first_cell + j))
+    od
+
+    let result = bytes |> take(MAGIC.length) |> LIST()
+    let put = (value: int) is
+        for i in 0..4 do result.add(ubyte((value >> (i * 8)) & 0xFF)) od
+    si
+
+    [header[0], header[1], cells.count, 1, header[4], header[5], FIRST, LAST - FIRST + 1, CELLS_BEFORE] |> each(put)
+    runs |> each(put)
+    result.add_range(bytes |> skip(notice_at) |> take(header[5]))
+
+    for cell in cells do
+        result.add_range(bytes |> skip(cells_at + cell * cell_size) |> take(cell_size))
+    od
+
+    result |> ARRAY()
+si
+
+entry(arguments: string[]) -> int is
+    case arguments
+    when [source, target] then
+        IO.File.write_all_bytes(target, subset(IO.File.read_all_bytes(source)))
+        0
+    else
+        write_line("usage: subset-font <font> <smaller font>")
+        1
+    esac
+si

@@ -1,0 +1,68 @@
+use Ghul.Pipes
+use IO.Std.write_line
+use Raster.Anchor
+use Raster.IMAGE
+use Raster.Ligatures
+
+// Monospaced text at every height, then every printable character, each
+// setting for ligatures, each anchor, and text partly off the image.
+let image = IMAGE(720, 560)
+
+image.clear(250ub, 248ub, 240ub)
+image.color(20ub, 40ub, 90ub)
+
+let y mut = 0.0
+
+for height in [16, 20, 24, 32, 48] do
+    y = y + double(height)
+    image.mono_text(10.0, y, height, "{height}: xs |> map(x => x * 2)")
+od
+
+image.color(0ub, 0ub, 0ub)
+
+let letters = [char(code) for code in 32::126]
+
+for row in 0..2 do
+    image.mono_text(
+        10.0, 180.0 + double(row) * 20.0, 20,
+        letters |> skip(row * 48) |> take(48) |> string(),
+        Anchor.LEFT, Ligatures.OFF
+    )
+od
+
+let joined = "|> ||> => -> <- ~> == != >= <= <> << >> >>> :: .. ... ..< ?? ?. ++ -- ** // /// /* */ =~ !~ /\\ \\/"
+
+for (row, ligatures) in [Ligatures.OFF, Ligatures.USUAL, Ligatures.ALL] |> index() do
+    image.mono_text(10.0, 240.0 + double(row) * 16.0, 16, joined.substring(0, 85), Anchor.LEFT, ligatures)
+    image.mono_text(10.0, 300.0 + double(row) * 24.0, 24, joined.substring(60), Anchor.LEFT, ligatures)
+od
+
+// The baseline is on the line, and each anchor is against it.
+image.color(220ub, 60ub, 40ub)
+image.stroke(1.0)
+image.line(360.0, 380.0, 360.0, 480.0)
+image.line(200.0, 480.0, 520.0, 480.0)
+
+image.color(0ub, 0ub, 0ub)
+image.mono_text(360.0, 400.0, 24, "left", Anchor.LEFT)
+image.mono_text(360.0, 424.0, 24, "center", Anchor.CENTER)
+image.mono_text(360.0, 448.0, 24, "right", Anchor.RIGHT)
+image.mono_text(360.0, 480.0, 32, "Highway", Anchor.CENTER)
+
+// Not ASCII, so a box for each.
+image.mono_text(10.0, 480.0, 32, "é→")
+
+image.color(20ub, 120ub, 60ub)
+image.mono_text(-12.0, 556.0, 48, "off the edges of the image -> =>")
+image.mono_text(600.0, 8.0, 32, "top edge")
+
+write_line("{image.mono_text_width(16, "|> map")} {image.mono_text_width(48, "")}")
+
+try
+    image.mono_text(0.0, 0.0, 17, "no")
+catch e: Ghul.ArgumentException
+    write_line(e.message)
+yrt
+
+image.write("mono.png")
+image.show("mono.png")
