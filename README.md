@@ -157,6 +157,11 @@ each pixel, a row at a time from the top. What you draw later shows in them.
 `rgb` gives a copy in the same layout, and `IMAGE.from_rgb` makes an image from
 one.
 
+In a native program, `copy_to` copies the image to memory that holds four bytes
+for each pixel, as a screen's usually does. You give it the memory's address, the
+number of bytes from the start of one row to the start of the next, and whether
+red or blue comes first. It's much quicker than reading `pixels` one at a time.
+
 ## Writing a PNG
 
 `write` puts the image in a file, and `encode` gives the same bytes to a program

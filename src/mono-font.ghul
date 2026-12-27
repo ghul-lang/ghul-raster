@@ -204,12 +204,9 @@ namespace Raster is
             return null
         si
 
-        // How much of a pixel of a cell is covered, from 0 to 15. Each byte
-        // is two pixels, with the left one in its high four bits.
-        coverage(cell: int, x: int, y: int) -> int =>
-            (let across = width / 2
-             let pair = cast int(_bytes[_cells_at + (cell * height + y) * across + x / 2])
-
-             if x % 2 == 0 then pair >> 4 else pair & 15 fi)
+        // How much of two pixels of a cell is covered, each from 0 to 15, with
+        // the left one in the high four bits.
+        pair(cell: int, x: int, y: int) -> int =>
+            cast int(_bytes[_cells_at + (cell * height + y) * (width / 2) + x])
     si
 si
