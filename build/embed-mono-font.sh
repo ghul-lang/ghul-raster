@@ -5,17 +5,19 @@
 #
 #   build/embed-mono-font.sh                writes src/mono-font-data.ghul
 #   build/embed-mono-font.sh <folder>       makes the .font files again first,
-#                                           from ghul-os's in that folder
+#                                           from ghul-os's in that folder. It
+#                                           keeps the sizes that aren't there
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SIZES="8x16 10x20 12x24 16x32 24x48"
+SIZES="8x16 10x20 12x24 16x32 20x40 24x48"
 
 if [ $# -gt 0 ]; then
     (cd "$ROOT/build/subset-font" && dotnet ghul build --target native)
 
     for size in $SIZES; do
+        [ -e "$1/fira-code-$size.font" ] || continue
         "$ROOT/build/subset-font/out/native/subset-font" "$1/fira-code-$size.font" "$ROOT/fonts/fira-code-$size.font"
     done
 fi

@@ -33,3 +33,6 @@ integration-tests/*/out/
 
 # the tool build/embed-mono-font.sh builds
 build/subset-font/out/
+
+# the tool build/embed-sans-font.sh builds
+build/make-sans-font/out/

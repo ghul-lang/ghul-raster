@@ -120,6 +120,38 @@ namespace Raster.Tests is
         si
 
         @Test()
+        Proportional_text_is_as_wide_as_its_characters_together() is
+            let image = IMAGE(20, 20)
+
+            assert image.sans_text_width(24, "Order") ==
+                (["O", "r", "d", "e", "r"] |> map(c => image.sans_text_width(24, c)) |> sum())
+            assert image.sans_text_width(24, "iii") < image.sans_text_width(24, "mmm")
+        si
+
+        @Test()
+        Each_weight_of_proportional_text_has_its_own_pictures() is
+            let regular = IMAGE(100, 40)
+            let medium = IMAGE(100, 40)
+
+            regular.sans_text(10.0D, 30.0D, 32, "HH", Anchor.LEFT, Weight.REGULAR)
+            medium.sans_text(10.0D, 30.0D, 32, "HH", Anchor.LEFT, Weight.MEDIUM)
+
+            let ink = (image: IMAGE) => image.rgb() |> map(b => 255 - cast int(b)) |> sum()
+
+            assert ink(medium) > ink(regular)
+        si
+
+        @Test()
+        Proportional_text_outside_the_image_is_ignored() is
+            let image = IMAGE(20, 20)
+
+            image.sans_text(-500.0D, 10.0D, 16, "HHH")
+            image.sans_text(0.0D, 500.0D, 16, "HHH")
+
+            assert image.rgb() |> all(b => b == 255ub)
+        si
+
+        @Test()
         Text_outside_the_image_is_ignored() is
             let image = IMAGE(20, 20)
 
