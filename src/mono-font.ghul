@@ -160,8 +160,9 @@ namespace Raster is
             when 20 then MONO_FONT_DATA.HEIGHT_20
             when 24 then MONO_FONT_DATA.HEIGHT_24
             when 32 then MONO_FONT_DATA.HEIGHT_32
+            when 40 then MONO_FONT_DATA.HEIGHT_40
             when 48 then MONO_FONT_DATA.HEIGHT_48
-            else throw ArgumentException("monospaced text can't be {height} pixels high: use 16, 20, 24, 32 or 48")
+            else throw ArgumentException("monospaced text can't be {height} pixels high: use 16, 20, 24, 32, 40 or 48")
             esac
 
         cell(letter: char) -> int is

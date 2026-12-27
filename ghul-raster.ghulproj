@@ -27,6 +27,7 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
     <None Include="LICENSE*" Pack="true" PackagePath="\" />
     <None Include="fonts/fira-code-OFL.txt" Pack="true" PackagePath="fonts" />
+    <None Include="fonts/fira-sans-OFL.txt" Pack="true" PackagePath="fonts" />
 
     <None Include="./images/ghul-logo-icon.png" Pack="true" PackagePath="" />
 

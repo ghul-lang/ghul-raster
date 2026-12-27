@@ -20,6 +20,8 @@ od
 
 image.color(0ub, 0ub, 0ub)
 
+image.mono_text(10.0, 514.0, 40, "40: xs |> map(x => x * 2)")
+
 let letters = [char(code) for code in 32::126]
 
 for row in 0..2 do

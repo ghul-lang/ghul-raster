@@ -1,0 +1,152 @@
+namespace Raster is
+    use Ghul.ArgumentException
+    use Ghul.Exception
+    use Collections.LIST
+
+    /// How thick the letters are that `sans_text` draws.
+    enum Weight is
+        /// The usual thickness.
+        REGULAR,
+        /// Slightly thicker, such as for a button or a heading.
+        MEDIUM
+    si
+
+    // A character's picture, and where it goes.
+    class _GLYPH(
+        // How many pixels the next character is to the right.
+        advance: int public,
+        // How many pixels to the right of the character's place its picture
+        // starts. It is less than 0 if the picture starts before it.
+        left: int public,
+        // How many bytes a row of the picture has. Each has two pixels.
+        pairs: int public,
+        // Where its rows are in the file.
+        start: int public
+    ) is si
+
+    // A proportional face drawn ahead of time at one size. The file's format
+    // is described in build/make-sans-font/main.ghul.
+    //
+    // The faces are made from Fira Sans, and are under the license in
+    // fonts/fira-sans-OFL.txt.
+    class SANS_FONT is
+        MAGIC: string static => "ghul sans 1\n"
+
+        _bytes: ARRAY[ubyte]
+        _first: int
+
+        // The last one is the box for a character that the font doesn't have.
+        _glyphs: LIST[_GLYPH]
+
+        // The rows in each picture.
+        height: int
+
+        // The rows above the baseline.
+        baseline: int
+
+        weight: Weight
+
+        init(bytes: ARRAY[ubyte], weight: Weight) is
+            for i in 0..MAGIC.length do
+                if bytes[i] != cast ubyte(MAGIC[i]) then
+                    throw Exception("the font data is not in a known format")
+                fi
+            od
+
+            self.weight = weight
+            _bytes = bytes
+            _glyphs = LIST[_GLYPH]()
+
+            let number = (index: int) => (
+                let at = MAGIC.length + index * 4
+
+                cast int(bytes[at]) |
+                (cast int(bytes[at + 1]) << 8) |
+                (cast int(bytes[at + 2]) << 16) |
+                (cast int(bytes[at + 3]) << 24)
+            )
+
+            height = number(0)
+            baseline = number(1)
+            _first = number(2)
+
+            let count = number(3) + 1
+            let places = MAGIC.length + 20
+            let start mut = places + count * 3 + number(4)
+
+            for i in 0..count do
+                let at = places + i * 3
+                let pairs = (cast int(bytes[at + 2]) + 1) / 2
+
+                _glyphs.add(_GLYPH(cast int(bytes[at]), cast int(bytes[at + 1]) - 64, pairs, start))
+                start = start + pairs * height
+            od
+        si
+
+        // The face with lines `height` pixels apart. Each is read the first
+        // time something is drawn with it.
+        of(height: int, weight: Weight) -> SANS_FONT static is
+            // The list is replaced rather than added to, so a thread that is
+            // reading it sees a whole one.
+            let fonts = LIST[SANS_FONT]()
+
+            if let read = _fonts then
+                for font in read do
+                    if font.height == height /\ font.weight == weight then
+                        return font
+                    fi
+
+                    fonts.add(font)
+                od
+            fi
+
+            let data = Text.from_base64(_data(height, weight))!
+            let font = SANS_FONT(INFLATE.decompress(data, 0, data.count), weight)
+
+            fonts.add(font)
+            _fonts = fonts
+
+            return font
+        si
+
+        _fonts: LIST[SANS_FONT]? static
+
+        _data(height: int, weight: Weight) -> string static is
+            let is_regular = weight == Weight.REGULAR
+
+            case height
+            when 16 then if is_regular then SANS_FONT_DATA.REGULAR_16 else SANS_FONT_DATA.MEDIUM_16 fi
+            when 20 then if is_regular then SANS_FONT_DATA.REGULAR_20 else SANS_FONT_DATA.MEDIUM_20 fi
+            when 24 then if is_regular then SANS_FONT_DATA.REGULAR_24 else SANS_FONT_DATA.MEDIUM_24 fi
+            when 32 then if is_regular then SANS_FONT_DATA.REGULAR_32 else SANS_FONT_DATA.MEDIUM_32 fi
+            when 40 then if is_regular then SANS_FONT_DATA.REGULAR_40 else SANS_FONT_DATA.MEDIUM_40 fi
+            else throw ArgumentException("proportional text can't be {height} pixels high: use 16, 20, 24, 32 or 40")
+            esac
+        si
+
+        glyph(letter: char) -> _GLYPH is
+            let index = cast int(letter) - _first
+
+            if index >= 0 /\ index < _glyphs.count - 1 then
+                return _glyphs[index]
+            fi
+
+            return _glyphs[_glyphs.count - 1]
+        si
+
+        width_of(letters: string) -> int is
+            let result mut = 0
+
+            for letter in letters do
+                result = result + glyph(letter).advance
+            od
+
+            return result
+        si
+
+        // How much of two pixels of a picture is covered, each from 0 to 15,
+        // with the left one in the high four bits.
+        pair(glyph: _GLYPH, x: int, y: int) -> int =>
+            cast int(_bytes[glyph.start + y * glyph.pairs + x])
+    si
+si

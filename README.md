@@ -253,7 +253,7 @@ image.mono_text(10.0, 40.0, 24, "xs |> map(x => x * 2)")
 ```
 
 The position is the left end of the baseline. The number after it is the height
-of a character's cell in pixels, which can be 16, 20, 24, 32 or 48. For any
+of a character's cell in pixels, which can be 16, 20, 24, 32, 40 or 48. For any
 other height, `mono_text` throws `Ghul.ArgumentException`. A cell is half as wide
 as it is high, so `mono_text_width` returns half the height for each character.
 Draw lines of text one height apart. A quarter of the cell is below the baseline.
@@ -271,6 +271,27 @@ choose which, give an `Anchor` and one of `Ligatures.OFF`, `Ligatures.USUAL` and
 ```ghul
 image.mono_text(10.0, 40.0, 24, "a /\\ b", Anchor.LEFT, Ligatures.ALL)
 ```
+
+### Proportional text
+
+`sans_text` draws a line of text in Fira Sans, a font whose letters have
+different widths, for labels, buttons and sentences:
+
+```ghul
+image.sans_text(10.0, 40.0, 24, "Extra cheese")
+image.sans_text(200.0, 40.0, 24, "Order", Anchor.CENTER, Weight.MEDIUM)
+```
+
+The number after the position is how far apart to draw lines of the text, in
+pixels, and can be 16, 20, 24, 32 or 40. For any other height, `sans_text` throws
+`Ghul.ArgumentException`. The letters are the same size as `mono_text` draws them
+with the same height, so you can use both in one line. `sans_text_width` returns
+how wide some text is, for the same height and weight.
+
+`Weight.MEDIUM` is slightly thicker than `Weight.REGULAR`. The digits have
+different widths, so use `mono_text` for a number that changes or a column of
+numbers. As with `mono_text`, the text is upright, isn't scaled and starts at a
+whole pixel, and the font has the printable ASCII characters.
 
 ## Saying where an image belongs
 
@@ -332,7 +353,7 @@ does not.
 ### Fira Code
 
 `mono_text` uses [Fira Code](https://github.com/tonsky/FiraCode) Regular 6.002,
-converted to pixels at five sizes, with only the ASCII characters and the
+converted to pixels at six sizes, with only the ASCII characters and the
 ligatures. It is copyright 2014-2021 The Fira Code Project Authors, who don't
 endorse this version.
 
@@ -349,6 +370,23 @@ The `.font` files are smaller copies of the ones in
 `build/embed-mono-font.sh` compresses them into `src/mono-font-data.ghul`. A
 WebAssembly or native program only has the font in it if it calls `mono_text` or
 `mono_text_width`.
+
+### Fira Sans
+
+`sans_text` uses [Fira Sans](https://github.com/mozilla/Fira) Regular and Medium
+4.203, converted to pixels at five sizes, with only the ASCII characters. It is
+copyright 2012-2016 The Mozilla Foundation and Telefonica S.A., who don't endorse
+this version.
+
+This font data is also under the SIL Open Font License, Version 1.1. That covers
+`fonts/fira-sans-*.font` and `src/sans-font-data.ghul`. The license is in
+`fonts/fira-sans-OFL.txt`. The package also has it in `fonts/`. If you distribute
+the library, or a program that has the font in it, include that file.
+
+`build/embed-sans-font.sh --make` downloads Fira Sans, makes the `.font` files and
+compresses them into `src/sans-font-data.ghul`. Their format is described in
+`build/make-sans-font/main.ghul`. A WebAssembly or native program only has the
+font in it if it calls `sans_text` or `sans_text_width`.
 
 ## Tests
 

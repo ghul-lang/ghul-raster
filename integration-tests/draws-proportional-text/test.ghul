@@ -1,0 +1,70 @@
+use default
+use Raster.Anchor
+use Raster.IMAGE
+use Raster.Weight
+
+// Proportional text at every height in both weights, beside monospaced text of
+// the same height, then every printable character, each anchor, and text partly
+// off the image.
+let image = IMAGE(760, 620)
+
+image.clear(250ub, 248ub, 240ub)
+image.color(20ub, 40ub, 90ub)
+
+let y mut = 0.0
+
+for height in [16, 20, 24, 32, 40] do
+    y = y + double(height)
+
+    let words = "{height}: Extra cheese "
+    let medium = "Order "
+    let next = 10.0 + double(image.sans_text_width(height, words))
+
+    image.sans_text(10.0, y, height, words)
+    image.sans_text(next, y, height, medium, Anchor.LEFT, Weight.MEDIUM)
+    image.mono_text(next + double(image.sans_text_width(height, medium, Weight.MEDIUM)), y, height, "3 * 11")
+od
+
+image.color(0ub, 0ub, 0ub)
+
+let letters = [char(code) for code in 32::126]
+
+for (row, weight) in [Weight.REGULAR, Weight.MEDIUM] |> index() do
+    for half in 0..2 do
+        image.sans_text(
+            10.0, 180.0 + double(row * 2 + half) * 24.0, 24,
+            letters |> skip(half * 48) |> take(48) |> string(),
+            Anchor.LEFT, weight
+        )
+    od
+od
+
+// The baseline is on the line, and each anchor is against it.
+image.color(220ub, 60ub, 40ub)
+image.stroke(1.0)
+image.line(360.0, 300.0, 360.0, 400.0)
+image.line(200.0, 400.0, 520.0, 400.0)
+
+image.color(0ub, 0ub, 0ub)
+image.sans_text(360.0, 320.0, 24, "left", Anchor.LEFT)
+image.sans_text(360.0, 344.0, 24, "center", Anchor.CENTER)
+image.sans_text(360.0, 368.0, 24, "right", Anchor.RIGHT)
+image.sans_text(360.0, 400.0, 32, "Highway", Anchor.CENTER)
+
+// Not ASCII, so a box for each.
+image.sans_text(10.0, 400.0, 32, "é→")
+
+image.color(20ub, 120ub, 60ub)
+image.sans_text(-12.0, 616.0, 40, "off the edges of the image, at the bottom and both of the sides")
+image.sans_text(640.0, 8.0, 32, "top edge")
+
+write_line("{image.sans_text_width(16, "Order")} {image.sans_text_width(16, "Order", Weight.MEDIUM)} {image.sans_text_width(40, "")}")
+
+try
+    image.sans_text(0.0, 0.0, 48, "no")
+catch e: Ghul.ArgumentException
+    write_line(e.message)
+yrt
+
+image.write("sans.png")
+image.show("sans.png")
