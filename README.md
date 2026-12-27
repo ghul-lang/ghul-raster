@@ -158,9 +158,10 @@ each pixel, a row at a time from the top. What you draw later shows in them.
 one.
 
 In a native program, `copy_to` copies the image to memory that holds four bytes
-for each pixel, as a screen's usually does. You give it the memory's address, the
-number of bytes from the start of one row to the start of the next, and whether
-red or blue comes first. It's much quicker than reading `pixels` one at a time.
+for each pixel, the way a screen's memory usually does. You give it the
+memory's address, the number of bytes from the start of one row to the start of
+the next, and whether red or blue comes first. It's much quicker than reading
+`pixels` one at a time.
 
 ## Writing a PNG
 
