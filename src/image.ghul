@@ -12,7 +12,28 @@ namespace Raster is
         width: int
         height: int
 
+        // The pixels, three bytes each. A native program holds them in an
+        // array, because reading and writing a list takes several times as
+        // long.
+        @IF.not.llvm()
         _pixels: LIST[ubyte]
+
+        @IF.llvm()
+        _pixels: ARRAY[ubyte]
+
+        @IF.not.llvm()
+        _set(at: int, value: ubyte) is
+            _pixels[at] = value
+        si
+
+        @IF.llvm()
+        _set(at: int, value: ubyte) is
+            if at < 0 \/ at >= _pixels.count then
+                throw Ghul.ArgumentOutOfRangeException("index")
+            fi
+
+            Ghul.Interop.write(Ghul.Interop.elements(_pixels), at, value)
+        si
 
         // The transform from user coordinates to pixels, as the six numbers
         // of an affine map. Identity until `view` says otherwise, so a
@@ -157,7 +178,7 @@ namespace Raster is
             return LIST[ubyte](white)
         si
 
-        @IF.source_core()
+        @IF.wasm()
         _white(count: int) -> LIST[ubyte] static is
             let white = LIST[ubyte](count)
 
@@ -166,6 +187,15 @@ namespace Raster is
             od
 
             return white
+        si
+
+        @IF.llvm()
+        _white(count: int) -> ARRAY[ubyte] static is
+            if count < 0 then
+                throw Ghul.ArgumentOutOfRangeException("capacity")
+            fi
+
+            return repeat(255ub, count) |> ARRAY()
         si
 
         // Every pixel back to white, as a new image starts, so one image can
@@ -177,10 +207,15 @@ namespace Raster is
                 .fill(255ub)
         si
 
-        @IF.source_core()
+        @IF.llvm()
+        clear() is
+            _fill_pixels(0, _pixels.count / 3, 255ub, 255ub, 255ub)
+        si
+
+        @IF.wasm()
         clear() is
             for at in 0.._pixels.count do
-                _pixels[at] = 255ub
+                _set(at, 255ub)
             od
         si
 
@@ -202,14 +237,19 @@ namespace Raster is
             od
         si
 
-        @IF.source_core()
+        @IF.llvm()
+        clear(red: ubyte, green: ubyte, blue: ubyte) is
+            _fill_pixels(0, _pixels.count / 3, red, green, blue)
+        si
+
+        @IF.wasm()
         clear(red: ubyte, green: ubyte, blue: ubyte) is
             let at mut = 0
 
             while at < _pixels.count do
-                _pixels[at] = red
-                _pixels[at + 1] = green
-                _pixels[at + 2] = blue
+                _set(at, red)
+                _set(at + 1, green)
+                _set(at + 2, blue)
 
                 at = at + 3
             od
@@ -228,9 +268,9 @@ namespace Raster is
 
             let at = (y * width + x) * 3
 
-            _pixels[at] = red
-            _pixels[at + 1] = green
-            _pixels[at + 2] = blue
+            _set(at, red)
+            _set(at + 1, green)
+            _set(at + 2, blue)
         si
 
         // Lays `weight` of the current color over what is already
@@ -245,9 +285,9 @@ namespace Raster is
             let covered = if weight > 1.0D then 1.0D else weight fi
             let at = (y * width + x) * 3
 
-            _pixels[at] = _mix(_pixels[at], _red, covered)
-            _pixels[at + 1] = _mix(_pixels[at + 1], _green, covered)
-            _pixels[at + 2] = _mix(_pixels[at + 2], _blue, covered)
+            _set(at, _mix(_pixels[at], _red, covered))
+            _set(at + 1, _mix(_pixels[at + 1], _green, covered))
+            _set(at + 2, _mix(_pixels[at + 2], _blue, covered))
         si
 
         _mix(under: ubyte, over: ubyte, weight: double) -> ubyte =>
@@ -350,8 +390,32 @@ namespace Raster is
             od
         si
 
+        // Sets the pixels from one up to another, counting along each row in
+        // turn from the top, to one color. All of them must be in the image,
+        // because the writes aren't checked: that lets the compiler write
+        // several at a time.
+        @IF.llvm()
+        _fill_pixels(from: int, to: int, red: ubyte, green: ubyte, blue: ubyte) is
+            let start = Ghul.Interop.elements(_pixels)
+
+            for i in from..to do
+                Ghul.Interop.write(start, i * 3, red)
+                Ghul.Interop.write(start, i * 3 + 1, green)
+                Ghul.Interop.write(start, i * 3 + 2, blue)
+            od
+        si
+
         // Sets the pixels of a row from one column up to another, all of
         // them on the image, to one color.
+        @IF.llvm()
+        _paint(
+            y: int, from: int, to: int,
+            color: (red: ubyte, green: ubyte, blue: ubyte)
+        ) is
+            _fill_pixels(y * width + from, y * width + to, color.red, color.green, color.blue)
+        si
+
+        @IF.not.llvm()
         _paint(
             y: int, from: int, to: int,
             color: (red: ubyte, green: ubyte, blue: ubyte)
@@ -360,9 +424,9 @@ namespace Raster is
             let end = (y * width + to) * 3
 
             while at < end do
-                _pixels[at] = color.red
-                _pixels[at + 1] = color.green
-                _pixels[at + 2] = color.blue
+                _set(at, color.red)
+                _set(at + 1, color.green)
+                _set(at + 2, color.blue)
 
                 at = at + 3
             od
@@ -641,14 +705,15 @@ namespace Raster is
                 let cell = cells[position]
 
                 for row in 0..font.height do
-                    for column in 0..font.width do
-                        let covered = font.coverage(cell, column, row)
+                    for column in 0..font.width / 2 do
+                        let pair = font.pair(cell, column, row)
 
-                        if covered > 0 then
-                            blend(
-                                left + position * font.width + column, top + row,
-                                cast double(covered) / 15.0D
-                            )
+                        // Most of a cell is empty.
+                        if pair != 0 then
+                            let x = left + position * font.width + column * 2
+
+                            blend(x, top + row, cast double(pair >> 4) / 15.0D)
+                            blend(x + 1, top + row, cast double(pair & 15) / 15.0D)
                         fi
                     od
                 od
@@ -696,10 +761,24 @@ namespace Raster is
 
             let image = IMAGE(width, height)
 
-            image._pixels = LIST[ubyte](rgb)
+            image._hold(rgb)
 
             return image
         si
+
+        @IF.not.llvm()
+        _hold(rgb: ARRAY[ubyte]) is
+            _pixels = LIST[ubyte](rgb)
+        si
+
+        @IF.llvm()
+        _hold(rgb: ARRAY[ubyte]) is
+            _pixels = _copy(rgb)
+        si
+
+        @IF.llvm()
+        _copy(bytes: ARRAY[ubyte]) -> ARRAY[ubyte] static =>
+            Ghul.Interop.copy_bytes(Ghul.Interop.elements(bytes), bytes.count)
 
         // The pixels, three bytes each for red, green and blue, a row at a
         // time from the top, without copying them: what is drawn later shows
@@ -708,7 +787,52 @@ namespace Raster is
 
         // A copy of the pixels, three bytes each for red, green and blue, a
         // row at a time from the top.
+        @IF.not.llvm()
         rgb() -> ARRAY[ubyte] => _pixels.to_array()
+
+        // A copy of the pixels, three bytes each for red, green and blue, a
+        // row at a time from the top.
+        @IF.llvm()
+        rgb() -> ARRAY[ubyte] => _copy(_pixels)
+
+        /// Copies the pixels to memory that holds four bytes for each one, as
+        /// a screen's usually does. The fourth byte is set to zero.
+        ///
+        /// The memory isn't checked: it has to have room for every row. Only
+        /// a native program can use this.
+        ///
+        /// - address: where the first pixel goes
+        /// - line: how many bytes there are from the start of one row to the
+        ///   start of the next
+        /// - red_first: whether the bytes of a pixel are red, green and blue,
+        ///   in that order. If not, they are blue, green and red
+        @IF.llvm()
+        copy_to(address: word, line: int, red_first: bool) is
+            let from = Ghul.Interop.elements(_pixels)
+
+            for y in 0..height do
+                let row = from + cast word(y) * cast word(width * 3)
+                let to = address + cast word(y) * cast word(line)
+
+                if red_first then
+                    _copy_row(row, to, width, 0, 16)
+                else
+                    _copy_row(row, to, width, 16, 0)
+                fi
+            od
+        si
+
+        @IF.llvm()
+        _copy_row(from: word, to: word, count: int, red: int, blue: int) static is
+            for x in 0..count do
+                Ghul.Interop.write(
+                    to, x * 4,
+                    (cast uint(Ghul.Interop.read[ubyte](from, x * 3)) << red) |
+                    (cast uint(Ghul.Interop.read[ubyte](from, x * 3 + 1)) << 8) |
+                    (cast uint(Ghul.Interop.read[ubyte](from, x * 3 + 2)) << blue)
+                )
+            od
+        si
 
         // Everything is drawn as strokes, so this is the only place pixels
         // are touched by a drawing operation.
