@@ -426,6 +426,25 @@ namespace Raster.Tests is
         si
 
         @Test()
+        Clearing_an_area_leaves_the_rest_of_the_image() is
+            let image = IMAGE(20, 20)
+
+            image.clear(0ub, 0ub, 0ub, AREA(15, 5, 10, 2))
+
+            assert _inked(image) == 10 else "{_inked(image)} pixels changed"
+            assert !_white(image, 15, 5) /\ !_white(image, 19, 6) else "the area wasn't cleared"
+        si
+
+        @Test()
+        An_area_with_another_holds_both() is
+            let both = AREA(5, 10, 2, 3).with(AREA(1, 12, 3, 8))
+
+            assert both =~ AREA(1, 10, 6, 10) else "{both}"
+            assert AREA(5, 10, 0, 3).with(AREA(1, 12, 3, 8)) =~ AREA(1, 12, 3, 8) else "an empty area counted"
+            assert AREA(1, 12, 3, 8).with(AREA(5, 10, 0, 3)) =~ AREA(1, 12, 3, 8) else "an empty area counted"
+        si
+
+        @Test()
         Clearing_an_image_makes_it_white_again() is
             let image = IMAGE(20, 20)
 

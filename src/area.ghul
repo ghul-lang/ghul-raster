@@ -1,0 +1,47 @@
+namespace Raster is
+    use Ghul.Math.max
+    use Ghul.Math.min
+
+    /// A rectangle of an image's pixels.
+    ///
+    /// - left, top: its first pixel, counted from the image's top left corner
+    /// - width, height: its size in pixels. It is empty if either isn't
+    ///   more than zero
+    struct AREA(left: int public, top: int public, width: int public, height: int public) is
+        /// Whether there are no pixels in it.
+        is_empty: bool => width <= 0 \/ height <= 0
+
+        /// The smallest area that holds this one and another.
+        with(other: AREA) -> AREA is
+            if is_empty then
+                return other
+            elif other.is_empty then
+                return self
+            fi
+
+            let first_x = min(left, other.left)
+            let first_y = min(top, other.top)
+
+            return AREA(
+                first_x,
+                first_y,
+                max(left + width, other.left + other.width) - first_x,
+                max(top + height, other.top + other.height) - first_y
+            )
+        si
+
+        /// The part of it that is on an image of a size. The result is empty
+        /// if none of it is.
+        within(width: int, height: int) -> AREA is
+            let first_x = max(left, 0)
+            let first_y = max(top, 0)
+
+            return AREA(
+                first_x,
+                first_y,
+                max(min(left + self.width, width) - first_x, 0),
+                max(min(top + self.height, height) - first_y, 0)
+            )
+        si
+    si
+si

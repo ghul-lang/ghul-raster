@@ -1,0 +1,224 @@
+heavy: waiting for room for 5 GB (4 GB reserve; 10.3 GB available, 6.3 GB of it promised)
+Repo:     ghul-raster
+Branch:   ghul-coder/copy-part
+Worktree: /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part
+ghul-cli store: /home/degory/.cache/ghul-local-ci/_home_degory_src_ghul-language_worktrees_ghul-raster_copy-part (newest published ghul.compiler: 97.29.7)
+
+=== Step 1: Tool restore ===
+Tool 'ghul.compiler' (version '97.27.0') was restored. Available commands: ghul-compiler
+Tool 'ghul.test' (version '13.0.0') was restored. Available commands: ghul-test
+Tool 'ghul.cli' (version '13.9.1') was restored. Available commands: ghul
+
+Restore was successful.
+[OK   1] Tool restore (0s)
+
+=== Step 2: Unit tests ===
+  Determining projects to restore...
+  Restored /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-raster.ghulproj (in 838 ms).
+  Restored /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj (in 891 ms).
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/src/gif.ghul(162,41,162,71): warning impure-function-argument: argument must be a pure function [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-raster.ghulproj]
+  *** succeeded ***
+  ghul-raster -> /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/bin/Debug/net10.0/ghul-raster.dll
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(13,9,13,48): warning non-snake-case-name: non-snake_case name 'The_simplex_face_covers_printable_ASCII' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(23,9,23,63): warning non-snake-case-name: non-snake_case name 'A_capital_sits_on_the_baseline_and_is_as_tall_as_asked' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(45,9,45,39): warning non-snake-case-name: non-snake_case name 'A_space_is_blank_but_has_width' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(54,9,54,62): warning non-snake-case-name: non-snake_case name 'A_letter_is_drawn_from_strokes_of_at_least_two_points' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(9,11,9,21): warning non-upper-snake-case-name: class 'FONT_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(71,9,71,59): warning non-snake-case-name: non-snake_case name 'Every_height_has_printable_ASCII_and_the_ligatures' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(92,9,92,38): warning non-snake-case-name: non-snake_case name 'The_longest_ligature_is_drawn' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(101,9,101,56): warning non-snake-case-name: non-snake_case name 'A_ligature_that_changes_the_look_is_only_in_all' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(109,9,109,59): warning non-snake-case-name: non-snake_case name 'A_view_moves_monospaced_text_but_does_not_scale_it' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(123,9,123,64): warning non-snake-case-name: non-snake_case name 'Proportional_text_is_as_wide_as_its_characters_together' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(132,9,132,62): warning non-snake-case-name: non-snake_case name 'Each_weight_of_proportional_text_has_its_own_pictures' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(145,9,145,55): warning non-snake-case-name: non-snake_case name 'Proportional_text_outside_the_image_is_ignored' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(155,9,155,42): warning non-snake-case-name: non-snake_case name 'Text_outside_the_image_is_ignored' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(67,11,67,26): warning non-upper-snake-case-name: class 'MONO_FONT_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(170,9,170,46): warning non-snake-case-name: non-snake_case name 'An_image_reads_back_as_it_was_written' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(197,9,197,54): warning non-snake-case-name: non-snake_case name 'Gray_reads_as_the_same_value_in_every_channel' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(209,9,209,44): warning non-snake-case-name: non-snake_case name 'An_index_reads_as_its_palette_entry' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(218,9,218,62): warning non-snake-case-name: non-snake_case name 'Alpha_is_composited_onto_the_white_an_image_starts_as' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(166,11,166,21): warning non-upper-snake-case-name: class 'READ_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(240,9,240,53): warning non-snake-case-name: non-snake_case name 'A_turtle_starts_at_the_origin_facing_along_x' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(249,9,249,49): warning non-snake-case-name: non-snake_case name 'Going_forward_moves_the_way_it_is_facing' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(261,9,261,25): warning non-snake-case-name: non-snake_case name 'Turns_accumulate' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(271,9,271,43): warning non-snake-case-name: non-snake_case name 'A_lifted_pen_moves_without_drawing' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(236,11,236,23): warning non-upper-snake-case-name: class 'TURTLE_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(311,9,311,29): warning non-snake-case-name: non-snake_case name 'A_new_image_is_white' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(322,9,322,45): warning non-snake-case-name: non-snake_case name 'A_view_puts_the_origin_where_it_says' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(334,9,334,53): warning non-snake-case-name: non-snake_case name 'Without_a_view_a_position_is_already_a_pixel' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(341,9,341,47): warning non-snake-case-name: non-snake_case name 'A_stroke_covers_its_own_line_and_stops' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(355,9,355,37): warning non-snake-case-name: non-snake_case name 'A_thicker_stroke_covers_more' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(374,9,374,32): warning non-snake-case-name: non-snake_case name 'A_stroke_is_antialiased' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(407,9,407,58): warning non-snake-case-name: non-snake_case name 'A_blend_lays_part_of_the_color_over_what_is_there' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(429,9,429,54): warning non-snake-case-name: non-snake_case name 'Clearing_an_area_leaves_the_rest_of_the_image' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(439,9,439,40): warning non-snake-case-name: non-snake_case name 'An_area_with_another_holds_both' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(448,9,448,47): warning non-snake-case-name: non-snake_case name 'Clearing_an_image_makes_it_white_again' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(462,9,462,40): warning non-snake-case-name: non-snake_case name 'An_image_offers_itself_as_a_png' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(476,9,476,47): warning non-snake-case-name: non-snake_case name 'Encoding_gives_the_bytes_a_write_would' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(502,9,502,45): warning non-snake-case-name: non-snake_case name 'A_blend_outside_the_image_is_ignored' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(518,9,518,57): warning non-snake-case-name: non-snake_case name 'A_filled_shape_is_solid_inside_and_clear_outside' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(536,9,536,60): warning non-snake-case-name: non-snake_case name 'A_shape_of_fewer_than_three_points_encloses_nothing' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(547,9,547,53): warning non-snake-case-name: non-snake_case name 'A_line_through_points_joins_each_to_the_next' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(566,9,566,41): warning non-snake-case-name: non-snake_case name 'A_flood_fill_stops_at_a_boundary' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(592,9,592,61): warning non-snake-case-name: non-snake_case name 'Text_is_as_wide_as_it_says_and_grows_with_its_height' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(605,9,605,36): warning non-snake-case-name: non-snake_case name 'Text_draws_where_it_was_put' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(303,11,303,22): warning non-upper-snake-case-name: class 'IMAGE_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(635,9,635,69): warning non-snake-case-name: non-snake_case name 'A_large_disc_covers_each_pixel_by_its_distance_from_the_edge' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(658,9,658,48): warning non-snake-case-name: non-snake_case name 'Shapes_that_overlap_mix_in_either_order' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(685,9,685,60): warning non-snake-case-name: non-snake_case name 'Pixels_show_what_is_drawn_later_and_a_copy_does_not' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(698,9,698,49): warning non-snake-case-name: non-snake_case name 'A_disc_is_solid_inside_and_clear_outside' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(709,9,709,54): warning non-snake-case-name: non-snake_case name 'A_circle_marks_its_edge_and_leaves_its_middle' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(721,9,721,40): warning non-snake-case-name: non-snake_case name 'A_radius_is_in_user_coordinates' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(732,9,732,59): warning non-snake-case-name: non-snake_case name 'An_arc_goes_counter_clockwise_from_its_first_angle' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(743,9,743,50): warning non-snake-case-name: non-snake_case name 'An_arc_has_round_ends_and_goes_no_further' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(617,11,617,23): warning non-upper-snake-case-name: class 'CIRCLE_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(759,9,759,47): warning non-snake-case-name: non-snake_case name 'Each_map_starts_and_ends_where_it_says' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(768,9,768,49): warning non-snake-case-name: non-snake_case name 'A_value_beyond_either_end_takes_that_end' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(775,9,775,18): warning non-snake-case-name: non-snake_case name 'Hue_wraps' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(781,9,781,47): warning non-snake-case-name: non-snake_case name 'A_color_can_be_given_as_a_map_gives_it' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(755,11,755,26): warning non-upper-snake-case-name: class 'COLOR_MAP_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(796,9,796,36): warning non-snake-case-name: non-snake_case name 'Ticks_fall_on_round_numbers' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(805,9,805,36): warning non-snake-case-name: non-snake_case name 'Ticks_stay_within_the_range' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(814,9,814,57): warning non-snake-case-name: non-snake_case name 'A_label_carries_as_many_places_as_the_step_needs' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(822,9,822,42): warning non-snake-case-name: non-snake_case name 'The_frame_is_drawn_round_the_view' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(792,11,792,21): warning non-upper-snake-case-name: class 'AXES_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(869,9,869,41): warning non-snake-case-name: non-snake_case name 'Left_text_starts_at_its_position' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(876,9,876,40): warning non-snake-case-name: non-snake_case name 'Right_text_ends_at_its_position' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(883,9,883,45): warning non-snake-case-name: non-snake_case name 'Centered_text_straddles_its_position' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(891,9,891,46): warning non-snake-case-name: non-snake_case name 'Upward_text_is_taller_than_it_is_wide' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(843,11,843,28): warning non-upper-snake-case-name: class 'TEXT_ANCHOR_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(943,9,943,46): warning non-snake-case-name: non-snake_case name 'Frames_after_the_first_are_frame_data' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(952,9,952,62): warning non-snake-case-name: non-snake_case name 'A_reader_that_knows_no_animation_sees_the_first_frame' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(972,9,972,57): warning non-snake-case-name: non-snake_case name 'A_frame_is_a_copy_of_the_image_when_it_was_added' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(989,9,989,49): warning non-snake-case-name: non-snake_case name 'The_same_frames_encode_to_the_same_bytes' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1001,9,1001,45): warning non-snake-case-name: non-snake_case name 'A_frame_of_the_wrong_size_is_refused' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1013,9,1013,41): warning non-snake-case-name: non-snake_case name 'The_loop_count_is_what_was_asked' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(905,11,905,26): warning non-upper-snake-case-name: class 'ANIMATION_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1048,9,1048,49): warning non-snake-case-name: non-snake_case name 'Every_frame_reads_back_as_it_was_written' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1069,9,1069,41): warning non-snake-case-name: non-snake_case name 'A_still_image_reads_as_one_frame' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1028,11,1028,31): warning non-upper-snake-case-name: class 'ANIMATION_READ_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1236,9,1236,37): warning non-snake-case-name: non-snake_case name 'Few_colors_come_back_exactly' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1265,9,1265,53): warning non-snake-case-name: non-snake_case name 'Many_colors_share_a_palette_of_256_near_them' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1303,9,1303,75): warning non-snake-case-name: non-snake_case name 'Flat_colors_that_fill_most_of_a_frame_survive_quantization_exactly' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1340,9,1340,61): warning non-snake-case-name: non-snake_case name 'A_large_frame_runs_the_code_table_full_and_clears_it' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1366,9,1366,67): warning non-snake-case-name: non-snake_case name 'Playing_once_leaves_out_the_loop_and_a_count_is_of_repeats' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1381,9,1381,65): warning non-snake-case-name: non-snake_case name 'Delays_are_rounded_to_hundredths_and_no_shorter_than_two' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1083,11,1083,20): warning non-upper-snake-case-name: class 'GIF_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1429,9,1429,57): warning non-snake-case-name: non-snake_case name 'Shapes_filled_apart_leave_a_seam_where_they_meet' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1439,9,1439,51): warning non-snake-case-name: non-snake_case name 'Shapes_filled_together_meet_without_a_seam' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1448,9,1448,53): warning non-snake-case-name: non-snake_case name 'Shapes_filled_together_keep_their_own_colors' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1463,9,1463,46): warning non-snake-case-name: non-snake_case name 'A_rectangle_fills_between_its_corners' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1474,9,1474,47): warning non-snake-case-name: non-snake_case name 'Clearing_to_a_color_paints_every_pixel' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1488,9,1488,48): warning non-snake-case-name: non-snake_case name 'A_pixel_can_be_set_to_the_current_color' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1397,11,1397,23): warning non-upper-snake-case-name: class 'SHAPES_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1508,9,1508,54): warning non-snake-case-name: non-snake_case name 'Fitted_axes_keep_every_label_inside_the_image' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1527,9,1527,46): warning non-snake-case-name: non-snake_case name 'A_view_can_have_a_margin_on_each_side' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1499,11,1499,25): warning non-upper-snake-case-name: class 'AXES_FIT_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1545,9,1545,50): warning non-snake-case-name: non-snake_case name 'A_dot_is_round_however_the_view_is_scaled' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1560,9,1560,33): warning non-snake-case-name: non-snake_case name 'A_ring_leaves_its_middle' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1538,11,1538,23): warning non-upper-snake-case-name: class 'MARKER_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1576,9,1576,46): warning non-snake-case-name: non-snake_case name 'Given_ticks_replace_the_round_numbers' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1600,9,1600,42): warning non-snake-case-name: non-snake_case name 'A_key_shows_a_swatch_of_its_color' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1572,11,1572,27): warning non-upper-snake-case-name: class 'AXES_TICKS_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1656,9,1656,46): warning non-snake-case-name: non-snake_case name 'The_platform_reads_what_is_compressed' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1663,9,1663,35): warning non-snake-case-name: non-snake_case name 'Repetitive_data_compresses' [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(1626,11,1626,24): warning non-upper-snake-case-name: class 'DEFLATE_Tests' is neither PascalCase nor UPPER_SNAKE_CASE [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghul(127,51,127,84): warning impure-function-argument: argument must be a pure function [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/tests.ghulproj]
+  *** succeeded ***
+  tests -> /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/bin/Debug/net10.0/tests.dll
+Test run for /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/unit-tests/bin/Debug/net10.0/tests.dll (.NETCoreApp,Version=v10.0)
+VSTest version 18.0.2 (x64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    87, Skipped:     0, Total:    87, Duration: 672 ms - tests.dll (net10.0)
+[OK   2] Unit tests (14s)
+
+=== Step 3: Build ===
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/src/gif.ghul(162,41,162,71): warning impure-function-argument: argument must be a pure function [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-raster.ghulproj]
+  *** succeeded ***
+  ghul-raster -> /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/bin/Debug/net10.0/ghul-raster.dll
+
+Build succeeded.
+
+/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/src/gif.ghul(162,41,162,71): warning impure-function-argument: argument must be a pure function [/home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-raster.ghulproj]
+    1 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.64
+[OK   3] Build (6s)
+
+=== Step 4: Integration tests ===
+ghul: installed as a .NET tool; use dotnet tool update -g ghul.cli
+ghul: warning: ghul-project.json: llvm: renamed to native
+ghul: fetching https://github.com/ghul-lang/ghul-runtime v64.7.3
+ghul: ghul-runtime 64.7.3 installed
+configuration: msbuild from /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-test.json
+compiler under test: whatever each project resolves for itself
+targets: every target a test names
+ 0% ✅ pass: integration-tests/converts-to-gif
+ 9% ✅ pass: integration-tests/draws-a-plot
+18% ✅ pass: integration-tests/draws-monospaced-text
+27% ✅ pass: integration-tests/reads-a-png
+36% ✅ pass: integration-tests/writes-an-animation
+45% ✅ pass: integration-tests/fills-a-shape
+54% ✅ pass: integration-tests/copies-part-to-memory
+63% ✅ pass: integration-tests/draws-with-axes
+72% ✅ pass: integration-tests/draws-a-chart
+81% ✅ pass: integration-tests/copies-to-memory
+90% ✅ pass: integration-tests/draws-proportional-text
+11 ran: 11 passed, 0 failed
+✅ all tests passed ✅
+compiler: none
+[OK   4] Integration tests (10s)
+
+=== Step 5: wasm integration tests ===
+configuration: wasm from /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-test.json
+targets: every target a test names
+ 0% ✅ pass: integration-tests/copies-part-to-memory
+10% ✅ pass: integration-tests/draws-a-plot
+20% ✅ pass: integration-tests/fills-a-shape
+30% ✅ pass: integration-tests/writes-an-animation
+40% ✅ pass: integration-tests/draws-with-axes
+50% ✅ pass: integration-tests/copies-to-memory
+60% ✅ pass: integration-tests/reads-a-png
+70% ✅ pass: integration-tests/draws-a-chart
+80% ✅ pass: integration-tests/draws-monospaced-text
+90% ✅ pass: integration-tests/draws-proportional-text
+10 ran: 10 passed, 0 failed
+✅ all tests passed ✅
+compiler: 97.29.7
+none
+[OK   5] wasm integration tests (11s)
+
+=== Step 6: llvm integration tests ===
+configuration: llvm from /home/degory/src/ghul-language/worktrees/ghul-raster/copy-part/ghul-test.json
+targets: every target a test names
+skipping 1: the project does not list the target
+ 0% ✅ pass: integration-tests/fills-a-shape[native]
+10% ✅ pass: integration-tests/draws-a-plot[native]
+20% ✅ pass: integration-tests/reads-a-png[native]
+30% ✅ pass: integration-tests/writes-an-animation[native]
+40% ✅ pass: integration-tests/copies-to-memory[native]
+50% ✅ pass: integration-tests/copies-part-to-memory[native]
+60% ✅ pass: integration-tests/draws-with-axes[native]
+70% ✅ pass: integration-tests/draws-a-chart[native]
+80% ✅ pass: integration-tests/draws-monospaced-text[native]
+90% ✅ pass: integration-tests/draws-proportional-text[native]
+10 ran: 10 passed, 0 failed
+1 skipped: 1 for the reasons given before the run
+✅ all tests passed ✅
+compiler: 97.29.7
+none
+[OK   6] llvm integration tests (16s)
+
+=== local-ci: PASS (ghul-raster, 57s total) ===
+  [OK    1] Tool restore                        0s
+  [OK    2] Unit tests                         14s
+  [OK    3] Build                               6s
+  [OK    4] Integration tests                  10s
+  [OK    5] wasm integration tests             11s
+  [OK    6] llvm integration tests             16s

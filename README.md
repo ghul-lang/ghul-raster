@@ -144,8 +144,10 @@ The scales are linear.
 `clear` sets every pixel back to white, so a program drawing frame after frame
 can reuse one image rather than allocating another for each.
 
-`clear` can also paint every pixel one color, for a background. `set_pixel`
-with no color writes the current one.
+`clear` can also paint every pixel one color, for a background. To paint only
+part of the image, give it an `AREA` too: `image.clear(0ub, 0ub, 0ub, AREA(10, 20,
+100, 50))` paints 100 by 50 pixels, starting 10 from the left and 20 from the top.
+`set_pixel` with no color writes the current one.
 
 `set_pixel` writes a pixel outright and `pixel` reads one back. `blend` lays
 part of the current color over what is already there, which is what a program
@@ -162,6 +164,10 @@ for each pixel, the way a screen's memory usually does. You give it the
 memory's address, the number of bytes from the start of one row to the start of
 the next, and whether red or blue comes first. It's much quicker than reading
 `pixels` one at a time.
+
+If you give `copy_to` an `AREA` as well, it only copies those pixels, to the same
+places as before. When you move something, `old.with(new)` gives the smallest area
+that holds both the place it was in and the place it is in now.
 
 ## Writing a PNG
 
