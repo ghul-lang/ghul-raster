@@ -4,6 +4,6 @@
     "targets": ["wasm", "llvm"],
     "sources": ["src/**/*.ghul"],
     "dependencies": {
-        "ghul-runtime": { "version": ">=0.0.0" }
+        "ghul-runtime": { "version": ">=64.8.0" }
     }
 }

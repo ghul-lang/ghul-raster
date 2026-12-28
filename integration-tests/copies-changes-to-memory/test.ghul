@@ -1,0 +1,82 @@
+namespace Test is
+    use Ghul.Pipes
+    use IO.Std.write_line
+    use Raster.AREA
+    use Raster.IMAGE
+
+    // Stands for a screen: a copy of an image that only has what changed
+    // copied to it.
+    class SCREEN(width: int, height: int) is
+        _width: int
+
+        @IF.llvm()
+        _pixels: ARRAY[uint]
+
+        @IF.not.llvm()
+        _pixels: Collections.LIST[uint]
+
+        init(..) is
+            _width = width
+            _pixels = _(repeat(1u, width * height))
+        si
+
+        @IF.llvm()
+        update(image: IMAGE) is
+            for area in image.take_changes(self) do
+                image.copy_to(Ghul.Interop.elements(_pixels), _width * 4, false, area)
+            od
+        si
+
+        @IF.not.llvm()
+        update(image: IMAGE) is
+            for area in image.take_changes(self) do
+                for y in area.top..area.top + area.height do
+                    for x in area.left..area.left + area.width do
+                        _pixels[y * _width + x] = image.pixels[y * _width + x]
+                    od
+                od
+            od
+        si
+
+        shows(image: IMAGE) -> bool => (_pixels |> index() |> all(p => p.value == image.pixels[p.index]))
+    si
+
+    check(width: int, height: int) is
+        let random = Ghul.Random(width * 1000 + height)
+        let image = IMAGE(width, height)
+        let screen = SCREEN(width, height)
+        let at = (size: int) => random.next(size + 20) - 10
+        let wrong mut = 0
+
+        for step in 0..400 do
+            let shade = cast ubyte(random.next(3) * 100)
+
+            image.color(shade, 50ub, 200ub)
+
+            case random.next(8)
+            when 0 then image.clear()
+            when 1 then image.clear(shade, shade, shade)
+            when 2 then image.clear(shade, 0ub, 9ub, AREA(at(width), at(height), random.next(20), random.next(20)))
+            when 3 then image.line(double(at(width)), double(at(height)), double(at(width)), double(at(height)))
+            when 4 then image.disc(double(at(width)), double(at(height)), double(random.next(9)))
+            when 5 then image.set_pixel(at(width), at(height))
+            when 6 then image.mono_text(double(at(width)), double(at(height)), 16, "ab")
+            else
+                screen.update(image)
+
+                if !screen.shows(image) then
+                    wrong = wrong + 1
+                fi
+            esac
+        od
+
+        write_line("{width} by {height}: wrong {wrong} times")
+    si
+
+    entry() is
+        check(50, 90)
+        check(7, 200)
+        check(64, 32)
+        check(3, 1)
+    si
+si

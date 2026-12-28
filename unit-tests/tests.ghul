@@ -115,7 +115,7 @@ namespace Raster.Tests is
             plain.mono_text(50.0D, 60.0D, 16, "a -> b")
             viewed.mono_text(0.5D, 4.0D, 16, "a -> b")
 
-            assert plain.rgb() |> index() |> all(b => b.value == viewed.pixels[b.index])
+            assert plain.pixels =~ viewed.pixels
             assert plain.rgb() |> any(b => b != 255ub)
         si
 
@@ -689,9 +689,110 @@ namespace Raster.Tests is
 
             image.set_pixel(2, 1, 10ub, 20ub, 30ub)
 
-            assert pixels.count == 36
-            assert pixels[18] == 10ub /\ pixels[19] == 20ub /\ pixels[20] == 30ub
+            assert pixels.count == 12
+            assert pixels[6] == 0x0A141Eu /\ pixels[5] == 0xFFFFFFu
             assert copy[18] == 255ub
+        si
+
+        @Test()
+        A_copy_has_the_same_pixels_and_is_drawn_into_separately() is
+            let image = IMAGE(4, 3)
+
+            image.set_pixel(2, 1, 10ub, 20ub, 30ub)
+
+            let copy = image.copy()
+
+            assert copy.pixels =~ image.pixels
+
+            copy.clear()
+
+            assert copy.pixels |> all(p => p == 0xFFFFFFu)
+            assert image.pixels[6] == 0x0A141Eu
+        si
+
+        @Test()
+        Changes_are_the_whole_image_for_a_reader_that_was_not_the_last() is
+            let image = IMAGE(40, 30)
+            let first = object()
+            let second = object()
+            let whole = [AREA(0, 0, 40, 30)]
+
+            assert image.take_changes(first) =~ whole
+            assert image.take_changes(first).count == 0
+            assert image.take_changes(second) =~ whole
+            assert image.take_changes(first) =~ whole
+            assert image.take_changes(first).count == 0
+        si
+
+        @Test()
+        Changes_hold_what_is_drawn_and_what_is_cleared() is
+            let image = IMAGE(40, 30)
+            let reader = object()
+
+            image.take_changes(reader)
+            image.set_pixel(5, 7, 0ub, 0ub, 0ub)
+            assert image.take_changes(reader) =~ [AREA(5, 7, 1, 1)]
+
+            // Clearing changes what was drawn before the last reading.
+            image.clear()
+            image.set_pixel(8, 7, 0ub, 0ub, 0ub)
+            assert image.take_changes(reader) =~ [AREA(5, 7, 4, 1)]
+            assert image.pixel(5, 7).red == 255ub
+
+            image.clear()
+            assert image.take_changes(reader) =~ [AREA(8, 7, 1, 1)]
+
+            image.clear()
+            assert image.take_changes(reader).count == 0
+
+            image.clear(1ub, 2ub, 3ub)
+            assert image.take_changes(reader) =~ [AREA(0, 0, 40, 30)]
+        si
+
+        // Draws at random, and keeps a copy up to date by copying only what
+        // has changed. The clears are compared with setting every pixel.
+        @Test()
+        A_copy_of_what_has_changed_is_always_the_same_as_the_image() is
+            for (width, height) in [(50, 90), (7, 200), (64, 32), (3, 1)] do
+                let random = Ghul.Random(width * 1000 + height)
+                let image = IMAGE(width, height)
+                let screen = repeat(1u) |> Collections.VECTOR(width * height)
+                let reader = object()
+                let at = (size: int) => random.next(size + 20) - 10
+
+                for step in 0..400 do
+                    let shade = cast ubyte(random.next(3) * 100)
+
+                    image.color(shade, 50ub, 200ub)
+
+                    case random.next(9)
+                    when 0 then image.clear()
+                    when 1 then
+                        image.clear(shade, shade, shade)
+                        assert image.pixels |> all(p => p == cast uint(shade) * 0x010101u)
+                    when 2 then image.clear(shade, 0ub, 9ub, AREA(at(width), at(height), random.next(20), random.next(20)))
+                    when 3 then image.line(double(at(width)), double(at(height)), double(at(width)), double(at(height)))
+                    when 4 then image.disc(double(at(width)), double(at(height)), double(random.next(9)))
+                    when 5 then image.set_pixel(at(width), at(height))
+                    when 6 then image.flood_fill(random.next(width), random.next(height))
+                    when 7 then image.mono_text(double(at(width)), double(at(height)), 16, "ab")
+                    else
+                        let areas = image.take_changes(reader)
+
+                        assert areas.count <= 32
+
+                        for area in areas do
+                            for y in area.top..area.top + area.height do
+                                for x in area.left..area.left + area.width do
+                                    screen[y * width + x] = image.pixels[y * width + x]
+                                od
+                            od
+                        od
+
+                        assert screen =~ image.pixels else "{width} by {height}, step {step}"
+                    esac
+                od
+            od
         si
 
         @Test()
