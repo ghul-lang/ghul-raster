@@ -990,7 +990,42 @@ namespace Raster is
             // whole than to work out the span of each row.
             let narrow = right - left <= 16
 
-            for y in top::bottom do
+            // How far from the middle of a row the stroke reaches, and how
+            // far its solid part does, where only its straight part crosses
+            // the row. That's exact enough only if the positions aren't huge.
+            let dx = x1 - x0
+            let dy = y1 - y0
+            let square = dx * dx + dy * dy
+            let length = Ghul.Math.sqrt(square)
+            let rise = Ghul.Math.abs(dy)
+
+            let is_exact =
+                Ghul.Math.max(Ghul.Math.abs(x0), Ghul.Math.abs(x1)) < 1.0e5D /\
+                Ghul.Math.max(Ghul.Math.abs(y0), Ghul.Math.abs(y1)) < 1.0e5D /\
+                half < 1.0e5D
+
+            let is_steep = is_exact /\ rise > 0.05D * length /\ bottom - top > 16
+
+            let slope = if is_steep then dx / dy else 0.0D fi
+            let across = if is_steep then length / rise else 0.0D fi
+            let along = if is_steep then rise / length else 0.0D fi
+            let wide = (half + 0.5D) * across
+            let solid = (half - 0.5D - 1.0e-6D) * across
+
+            for y in Ghul.Math.max(top, 0)::Ghul.Math.min(bottom, height - 1) do
+                if is_steep then
+                    let off = cast double(y) + 0.5D - y0
+                    let middle = x0 + off * slope
+                    let start = (middle - wide - x0) * dx + off * dy
+                    let end = (middle + wide - x0) * dx + off * dy
+
+                    if Ghul.Math.min(start, end) > 0.0D /\ Ghul.Math.max(start, end) < square then
+                        _stroke_straight(y, middle, wide, solid, along, half, x0, y0, x1, y1)
+
+                        continue
+                    fi
+                fi
+
                 let row =
                     if narrow then
                         (from = cast double(left), to = cast double(right))
@@ -1003,22 +1038,123 @@ namespace Raster is
                 fi
 
                 let first =
-                    Ghul.Math.max(left, cast int(Ghul.Math.floor(Ghul.Math.max(row.from, cast double(left)))) - 1)
+                    Ghul.Math.max(Ghul.Math.max(left, 0), cast int(Ghul.Math.floor(Ghul.Math.max(row.from, cast double(left)))) - 1)
                 let last =
-                    Ghul.Math.min(right, cast int(Ghul.Math.ceiling(Ghul.Math.min(row.to, cast double(right)))) + 1)
+                    Ghul.Math.min(Ghul.Math.min(right, width - 1), cast int(Ghul.Math.ceiling(Ghul.Math.min(row.to, cast double(right)))) + 1)
 
-                for x in first::last do
-                    let away =
-                        _distance(
-                            cast double(x) + 0.5D,
-                            cast double(y) + 0.5D,
-                            x0, y0, x1, y1
-                        )
+                let solid_from mut = last + 1
+                let solid_to mut = last + 1
 
-                    blend(x, y, half + 0.5D - away)
-                od
+                // It takes a while to work out the solid part, so do it only
+                // for a long row.
+                if is_exact /\ last - first > 16 /\ half > 0.75D then
+                    let inner = _stroke_row(cast double(y) + 0.5D, x0, y0, x1, y1, half - 0.5D - 1.0e-6D)
+
+                    if inner.from <= inner.to then
+                        let from = Ghul.Math.max(first, cast int(Ghul.Math.ceiling(Ghul.Math.max(inner.from, 0.0D) - 0.5D + 1.0e-6D)))
+                        let to = Ghul.Math.min(last + 1, cast int(Ghul.Math.floor(Ghul.Math.min(inner.to, cast double(width)) + 0.5D - 1.0e-6D)))
+
+                        if from < to then
+                            solid_from = from
+                            solid_to = to
+                        fi
+                    fi
+                fi
+
+                _stroke_each(y, first, solid_from, half, x0, y0, x1, y1)
+
+                _paint(y, solid_from, solid_to, (_red, _green, _blue))
+
+                _stroke_each(y, solid_to, last + 1, half, x0, y0, x1, y1)
             od
         si
+
+        // Draws part of a row of a stroke, working out the distance for each
+        // pixel.
+        _stroke_each(
+            y: int, from: int, to: int, half: double,
+            x0: double, y0: double,
+            x1: double, y1: double
+        ) is
+            for x in from..to do
+                blend(
+                    x, y,
+                    half + 0.5D - _distance(cast double(x) + 0.5D, cast double(y) + 0.5D, x0, y0, x1, y1)
+                )
+            od
+        si
+
+        // Draws a row that only the straight part of a stroke crosses. The
+        // cover falls evenly to either side of the middle there.
+        _stroke_straight(
+            y: int, middle: double, wide: double, solid: double, along: double, half: double,
+            x0: double, y0: double,
+            x1: double, y1: double
+        ) is
+            let from = Ghul.Math.max(0, cast int(middle - wide + 0.5D + 1.0e-6D))
+            let to = Ghul.Math.min(width, cast int(middle + wide + 0.5D - 1.0e-6D))
+
+            if from >= to then
+                return
+            fi
+
+            let solid_from = Ghul.Math.min(to, Ghul.Math.max(from, cast int(middle - solid + 0.5D)))
+            let solid_to = Ghul.Math.min(to, Ghul.Math.max(solid_from, cast int(middle + solid + 0.5D)))
+            let base = y * width
+            let value = _value(_red, _green, _blue)
+
+            _changes.add(y, from, to)
+
+            for x in from..solid_from do
+                if !_lay(base + x, half + 0.5D - Ghul.Math.abs(cast double(x) + 0.5D - middle) * along) then
+                    _stroke_each(y, x, x + 1, half, x0, y0, x1, y1)
+                fi
+            od
+
+            for x in solid_from..solid_to do
+                _set(base + x, value)
+            od
+
+            for x in solid_to..to do
+                if !_lay(base + x, half + 0.5D - Ghul.Math.abs(cast double(x) + 0.5D - middle) * along) then
+                    _stroke_each(y, x, x + 1, half, x0, y0, x1, y1)
+                fi
+            od
+        si
+
+        // Does what `blend` does for a pixel of the image, given a weight that
+        // can be very slightly wrong. If that could change the result, this
+        // leaves the pixel as it is and returns false.
+        _lay(at: int, weight: double) -> bool is
+            if weight <= 0.0D then
+                return weight < -1.0e-6D
+            fi
+
+            let covered = Ghul.Math.min(weight, 1.0D)
+            let under = _pixels[at]
+            let red = _laid(under >>> 16, _red, covered)
+            let green = _laid(under >>> 8, _green, covered)
+            let blue = _laid(under, _blue, covered)
+
+            if !(_is_sure(red) /\ _is_sure(green) /\ _is_sure(blue)) then
+                return false
+            fi
+
+            _set(at, _value(cast ubyte(red), cast ubyte(green), cast ubyte(blue)))
+
+            return true
+        si
+
+        _laid(under: uint, over: ubyte, weight: double) -> double static =>
+            (let from = cast double(cast int(under & 0xFFu))
+
+             from + (cast double(over) - from) * weight + 0.5D)
+
+        // Whether a number is far enough from a whole one to be rounded down.
+        _is_sure(value: double) -> bool static =>
+            (let part = value - cast double(cast int(value))
+
+             part > 1.0e-6D /\ part < 1.0D - 1.0e-6D)
 
         // A span widened by where the row crosses the circle round one end.
         _end_row(

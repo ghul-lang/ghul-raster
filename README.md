@@ -14,19 +14,52 @@ wherever ghūl does.
 
 ```ghul
 use Raster.IMAGE
+use Ghul.Math.sin
 
 let image = IMAGE(640, 400)
 
-image.view(-0.5D, -1.4D, 6.8D, 1.4D)
+image.view(-0.5, -1.4, 6.8, 1.4)
 
 image.color(20ub, 60ub, 200ub)
-image.stroke(2.0D)
+image.stroke(2.0)
 
-image.line(x0, System.Math.sin(x0), x1, System.Math.sin(x1))
+for i in 0..63 do
+    let x = double(i) / 10.0
+    let next = x + 0.1
 
-image.text(0.1D, 1.15D, 18.0D, "sin x")
+    image.line(x, sin(x), next, sin(next))
+od
+
+image.text(0.1, 1.15, 18.0, "sin x")
 
 image.write("plot.png")
+```
+
+## Adding the library
+
+For a native or WebAssembly program that you build with
+[ghul-cli](https://github.com/ghul-lang/ghul-cli), add ghul-raster to the
+dependencies in `ghul-project.json`:
+
+```json
+{
+    "name": "plot",
+    "targets": ["native"],
+    "sources": ["*.ghul"],
+    "dependencies": {
+        "ghul-runtime": { "version": ">=64.8.0" },
+        "ghul-raster": {
+            "git": "https://github.com/ghul-lang/ghul-raster",
+            "version": "^2.0.0"
+        }
+    }
+}
+```
+
+For a .NET project, add the [NuGet package](https://www.nuget.org/packages/ghul.raster/):
+
+```sh
+dotnet add package ghul.raster
 ```
 
 ## Coordinates

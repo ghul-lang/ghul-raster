@@ -749,6 +749,93 @@ namespace Raster.Tests is
             assert image.take_changes(reader) =~ [AREA(0, 0, 40, 30)]
         si
 
+        // Draws lines at random and compares each with one drawn a pixel at a
+        // time, from the distance to the line.
+        @Test()
+        A_line_covers_each_pixel_by_its_distance() is
+            let random = Ghul.Random(7)
+            let reader = object()
+
+            for round in 0..300 do
+                let width = 1 + random.next(120)
+                let height = 1 + random.next(120)
+                let image = IMAGE(width, height)
+                let expected = IMAGE(width, height)
+
+                // Whole positions, quarters, or any, some of them outside the
+                // image.
+                let position = (size: int) =>
+                    case round % 3
+                    when 0 then double(random.next(size + 60) - 30)
+                    when 1 then double(random.next(4 * size)) / 4.0
+                    else random.next_double() * double(size + 200) - 100.0
+                    esac
+
+                image.clear(90ub, 160ub, 30ub)
+                expected.clear(90ub, 160ub, 30ub)
+
+                for i in 0..4 do
+                    let x0 = position(width)
+                    let y0 = position(height)
+                    let k = double(random.next(40))
+
+                    let (x1, y1) =
+                        case i
+                        when 0 then (x0, position(height))
+                        when 1 then (position(width), y0 + double(random.next(3)))
+                        when 2 then (x0 - 3.0 * k, y0 + 4.0 * k)
+                        else (position(width), position(height))
+                        esac
+
+                    let stroke = double(random.next(50)) / 2.0
+                    let red = ubyte(random.next(256))
+                    let green = ubyte(random.next(256))
+                    let before = image.copy()
+
+                    image.take_changes(reader)
+                    image.color(red, green, 200ub)
+                    image.stroke(stroke)
+                    image.line(x0, y0, x1, y1)
+
+                    expected.color(red, green, 200ub)
+                    _line_by_distance(expected, x0, y0, x1, y1, stroke)
+
+                    assert image.pixels =~ expected.pixels else "({x0}, {y0}) to ({x1}, {y1}), {stroke} wide"
+
+                    let areas = image.take_changes(reader)
+
+                    for y in 0..height do
+                        for x in 0..width do
+                            if image.pixels[y * width + x] != before.pixels[y * width + x] then
+                                assert _is_in(areas, x, y) else "({x}, {y}) has changed"
+                            fi
+                        od
+                    od
+                od
+            od
+        si
+
+        _is_in(areas: AREA[], x: int, y: int) -> bool static =>
+            areas |> any(a => x >= a.left /\ x < a.left + a.width /\ y >= a.top /\ y < a.top + a.height)
+
+        _line_by_distance(image: IMAGE, x0: double, y0: double, x1: double, y1: double, stroke: double) static is
+            let dx = x1 - x0
+            let dy = y1 - y0
+            let square = dx * dx + dy * dy
+
+            for y in 0..image.height do
+                for x in 0..image.width do
+                    let px = double(x) + 0.5
+                    let py = double(y) + 0.5
+                    let part = if square > 0.0 then Ghul.Math.max(0.0, Ghul.Math.min(1.0, ((px - x0) * dx + (py - y0) * dy) / square)) else 0.0 fi
+                    let nx = x0 + part * dx
+                    let ny = y0 + part * dy
+
+                    image.blend(x, y, stroke / 2.0 + 0.5 - Ghul.Math.sqrt((px - nx) * (px - nx) + (py - ny) * (py - ny)))
+                od
+            od
+        si
+
         // Draws at random, and keeps a copy up to date by copying only what
         // has changed. The clears are compared with setting every pixel.
         @Test()
