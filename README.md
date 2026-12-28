@@ -150,14 +150,15 @@ part of the image, give it an `AREA` too: `image.clear(0ub, 0ub, 0ub, AREA(10, 2
 `set_pixel` with no color writes the current one.
 
 `set_pixel` writes a pixel outright and `pixel` reads one back. `blend` lays
-part of the current color over what is already there, which is what a program
-drawing its own shapes needs to antialias them. A position outside the image is
+part of the current color over what is already there. A program that draws its
+own shapes needs it to antialias them. A position outside the image is
 ignored by both writers.
 
-`pixels` gives the image's bytes without copying them: red, green and blue for
-each pixel, a row at a time from the top. What you draw later shows in them.
-`rgb` gives a copy in the same layout, and `IMAGE.from_rgb` makes an image from
-one.
+`pixels` gives the image's pixels without copying them, a row at a time from the
+top. Each one is a `uint`, `0x00RRGGBB`, so `cast ubyte(image.pixels[0] >>> 16)` is
+the red of the first. What you draw later shows in them. `rgb` gives a copy as
+separate bytes: red, green and blue for each pixel. `IMAGE.from_rgb` makes an
+image from those, and `copy` makes another image with the same pixels.
 
 In a native program, `copy_to` copies the image to memory that holds four bytes
 for each pixel, the way a screen's memory usually does. You give it the
@@ -168,6 +169,18 @@ the next, and whether red or blue comes first. It's much quicker than reading
 If you give `copy_to` an `AREA` as well, it only copies those pixels, to the same
 places as before. When you move something, `old.with(new)` gives the smallest area
 that holds both the place it was in and the place it is in now.
+
+`take_changes` works that out for you. It returns the areas that have changed since
+you last called it, so an animation on a screen only has to copy those:
+
+```ghul
+for area in image.take_changes(screen) do
+    image.copy_to(address, line, false, area)
+od
+```
+
+Pass the same object each time: here, `screen` is whatever keeps the copy. If
+another object has called `take_changes` in between, you get the whole image.
 
 ## Writing a PNG
 

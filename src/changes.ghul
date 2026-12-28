@@ -1,0 +1,148 @@
+namespace Raster is
+    use Collections.LIST
+    use Collections.VECTOR
+    use Ghul.Math.max
+    use Ghul.Math.min
+    use Ghul.Pipes
+
+    // The part of each row, from one column up to another, that something
+    // happened to. A row that nothing happened to has a `from` past its `to`.
+    class _SPANS(width: int, height: int) is
+        from: VECTOR[int]
+        to: VECTOR[int]
+
+        _width: int
+
+        init(..) is
+            _width = width
+            from = repeat(width) |> VECTOR(height)
+            to = repeat(0) |> VECTOR(height)
+        si
+
+        add(y: int, first: int, last: int) is
+            if first < from[y] then from[y] = first fi
+            if last > to[y] then to[y] = last fi
+        si
+
+        reset(y: int) is
+            from[y] = _width
+            to[y] = 0
+        si
+    si
+
+    // Which pixels of an image aren't the color it was last cleared to, and
+    // which have changed since a reader last asked.
+    class _CHANGES(width: int, height: int) is
+        _MOST_AREAS: int static => 32
+
+        _width: int
+        _height: int
+
+        // What is drawn goes in one set of spans only, since that happens
+        // for each pixel: what has been drawn since the last clear and the
+        // last reading, whichever was later.
+        _drawn: _SPANS
+
+        // What was drawn before the last reading and hasn't been cleared.
+        _read: _SPANS
+
+        // What has been cleared since the last reading.
+        _cleared: _SPANS
+
+        _background: uint
+        _reader: object?
+
+        init(..) is
+            _width = width
+            _height = height
+            _drawn = _SPANS(width, height)
+            _read = _SPANS(width, height)
+            _cleared = _SPANS(width, height)
+            _background = 0xFFFFFFu
+        si
+
+        add(y: int, from: int, to: int) is
+            _drawn.add(y, from, to)
+        si
+
+        add_all() is
+            for y in 0.._height do
+                _drawn.add(y, 0, _width)
+            od
+        si
+
+        // The part of each row that has to be set to clear the image to a
+        // color. The caller sets them all.
+        clear(color: uint) -> LIST[(y: int, from: int, to: int)] is
+            let result = LIST[(y: int, from: int, to: int)]()
+            let is_same = color == _background
+
+            _background = color
+
+            for y in 0.._height do
+                let from = if is_same then min(_drawn.from[y], _read.from[y]) else 0 fi
+                let to = if is_same then max(_drawn.to[y], _read.to[y]) else _width fi
+
+                if from < to then
+                    result.add((y, from, to))
+                    _cleared.add(y, from, to)
+                    _drawn.reset(y)
+                    _read.reset(y)
+                fi
+            od
+
+            return result
+        si
+
+        // The rows are taken in groups, with one area for each group that
+        // has changed. Areas that are equally wide and next to each other
+        // are joined.
+        take(reader: object) -> LIST[AREA] is
+            let result = LIST[AREA]()
+            let is_first = !(if let last = _reader then last == reader else false fi)
+            let rows = max((_height + _MOST_AREAS - 1) / _MOST_AREAS, 1)
+            let area mut = AREA(0, 0, 0, 0)
+
+            _reader = reader
+
+            for group in 0..(_height + rows - 1) / rows do
+                let next = _take_rows(group * rows, min((group + 1) * rows, _height))
+
+                if next.left == area.left /\ next.width == area.width /\ next.top == area.top + area.height then
+                    area = area.with(next)
+                else
+                    if !area.is_empty then
+                        result.add(area)
+                    fi
+
+                    area = next
+                fi
+            od
+
+            if !area.is_empty then
+                result.add(area)
+            fi
+
+            return if is_first then LIST[AREA]([AREA(0, 0, _width, _height)]) else result fi
+        si
+
+        // The smallest area that holds what has changed in some rows.
+        _take_rows(first: int, last: int) -> AREA is
+            let area mut = AREA(0, 0, 0, 0)
+
+            for y in first..last do
+                let from = min(_drawn.from[y], _cleared.from[y])
+                let to = max(_drawn.to[y], _cleared.to[y])
+
+                if from < to then
+                    area = area.with(AREA(from, y, to - from, 1))
+                    _read.add(y, _drawn.from[y], _drawn.to[y])
+                    _drawn.reset(y)
+                    _cleared.reset(y)
+                fi
+            od
+
+            return area
+        si
+    si
+si

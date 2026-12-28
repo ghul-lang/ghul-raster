@@ -17,8 +17,10 @@ namespace Test is
 
     // What it should be, for the targets that don't have `copy_to`.
     @IF.not.llvm()
-    copied(image: IMAGE, area: AREA) -> ARRAY[ubyte] =>
-        (0..image.width * 4 * image.height)
+    copied(image: IMAGE, area: AREA) -> ARRAY[ubyte] is
+        let rgb = image.rgb()
+
+        return (0..image.width * 4 * image.height)
             |> map(at => (
                 let x = at / 4 % image.width
                 let y = at / 4 / image.width
@@ -29,9 +31,10 @@ namespace Test is
                 elif part == 3 then
                     0ub
                 else
-                    image.pixels[(y * image.width + x) * 3 + part]
+                    rgb[(y * image.width + x) * 3 + part]
                 fi))
             |> ARRAY()
+    si
 
     // Shows the red byte of each pixel, a line for each row.
     show(title: string, image: IMAGE, area: AREA) is
