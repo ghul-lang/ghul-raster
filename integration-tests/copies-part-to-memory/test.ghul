@@ -1,0 +1,67 @@
+namespace Test is
+    use Raster.AREA
+    use Raster.IMAGE
+    use Ghul.Pipes
+    use IO.Std.write_line
+
+    // The memory starts full of sevens, so that anything `copy_to` shouldn't
+    // have touched shows.
+    @IF.llvm()
+    copied(image: IMAGE, area: AREA) -> ARRAY[ubyte] is
+        let bytes = repeat(7ub, image.width * 4 * image.height) |> ARRAY()
+
+        image.copy_to(Ghul.Interop.elements(bytes), image.width * 4, true, area)
+
+        return bytes
+    si
+
+    // What it should be, for the targets that don't have `copy_to`.
+    @IF.not.llvm()
+    copied(image: IMAGE, area: AREA) -> ARRAY[ubyte] =>
+        (0..image.width * 4 * image.height)
+            |> map(at => (
+                let x = at / 4 % image.width
+                let y = at / 4 / image.width
+                let part = at % 4
+
+                if x < area.left \/ x >= area.left + area.width \/ (y < area.top \/ y >= area.top + area.height) then
+                    7ub
+                elif part == 3 then
+                    0ub
+                else
+                    image.pixels[(y * image.width + x) * 3 + part]
+                fi))
+            |> ARRAY()
+
+    // Shows the red byte of each pixel, a line for each row.
+    show(title: string, image: IMAGE, area: AREA) is
+        let bytes = copied(image, area)
+
+        write_line(title)
+
+        for y in 0..image.height do
+            write_line((0..image.width) |> map(x => bytes[(y * image.width + x) * 4]) |> string(" "))
+        od
+    si
+
+    entry() is
+        let image = IMAGE(6, 4)
+
+        for y in 0..4 do
+            for x in 0..6 do
+                image.set_pixel(x, y, cast ubyte(10 * (y + 1) + x), 0ub, 0ub)
+            od
+        od
+
+        show("in the middle", image, AREA(1, 1, 3, 2))
+        show("over the top left corner", image, AREA(-2, -1, 4, 3))
+        show("over the bottom right corner", image, AREA(4, 3, 5, 5))
+        show("beside the image", image, AREA(6, 0, 3, 3))
+        show("empty", image, AREA(2, 2, 0, 1))
+
+        image.clear(99ub, 0ub, 0ub, AREA(4, 2, 9, 9))
+        image.clear(88ub, 0ub, 0ub, AREA(-3, -3, 4, 5))
+        image.clear(77ub, 0ub, 0ub, AREA(0, -5, 6, 2))
+        show("after clearing two corners", image, AREA(0, 0, 6, 4))
+    si
+si

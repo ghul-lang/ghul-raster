@@ -255,6 +255,20 @@ namespace Raster is
             od
         si
 
+        /// Sets the pixels of an area to one color. Any part of the area that
+        /// isn't on the image is ignored.
+        clear(red: ubyte, green: ubyte, blue: ubyte, area: AREA) is
+            let part = area.within(width, height)
+
+            if part.is_empty then
+                return
+            fi
+
+            for y in part.top..part.top + part.height do
+                _paint(y, part.left, part.left + part.width, (red, green, blue))
+            od
+        si
+
         // A pixel set to the current color outright.
         set_pixel(x: int, y: int) is
             set_pixel(x, y, _red, _green, _blue)
@@ -904,16 +918,36 @@ namespace Raster is
         ///   in that order. If not, they are blue, green and red
         @IF.llvm()
         copy_to(address: word, line: int, red_first: bool) is
+            copy_to(address, line, red_first, AREA(0, 0, width, height))
+        si
+
+        /// Copies the pixels of an area, and leaves the rest of the memory as
+        /// it is. Any part of the area that isn't on the image is ignored.
+        ///
+        /// - address: where the first pixel of the whole image goes, not of
+        ///   the area
+        /// - line: how many bytes there are from the start of one row to the
+        ///   start of the next
+        /// - red_first: whether the bytes of a pixel are red, green and blue,
+        ///   in that order. If not, they are blue, green and red
+        @IF.llvm()
+        copy_to(address: word, line: int, red_first: bool, area: AREA) is
+            let part = area.within(width, height)
+
+            if part.is_empty then
+                return
+            fi
+
             let from = Ghul.Interop.elements(_pixels)
 
-            for y in 0..height do
-                let row = from + cast word(y) * cast word(width * 3)
-                let to = address + cast word(y) * cast word(line)
+            for y in part.top..part.top + part.height do
+                let row = from + cast word(y) * cast word(width * 3) + cast word(part.left * 3)
+                let to = address + cast word(y) * cast word(line) + cast word(part.left * 4)
 
                 if red_first then
-                    _copy_row(row, to, width, 0, 16)
+                    _copy_row(row, to, part.width, 0, 16)
                 else
-                    _copy_row(row, to, width, 16, 0)
+                    _copy_row(row, to, part.width, 16, 0)
                 fi
             od
         si
