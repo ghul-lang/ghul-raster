@@ -710,19 +710,19 @@ namespace Raster is
             cast int(Ghul.Math.floor(_to_pixel_y(x, y) + 0.5D)) - baseline
 
         _draw_picture(picture: _PICTURE, left: int, top: int) is
-            let levels = picture.levels
-            let at mut = 0
-
             for row in 0..picture.height do
-                for column in 0..picture.width do
-                    let level = cast int(levels[at])
+                _draw_levels(picture.levels, row * picture.width, picture.width, left + picture.left, top + picture.top + row)
+            od
+        si
 
-                    at = at + 1
+        // Draws one row of a picture, whose pixels start at `from`.
+        _draw_levels(levels: Collections.VECTOR[ubyte], from: int, count: int, x: int, y: int) is
+            for i in 0..count do
+                let level = cast int(levels[from + i])
 
-                    if level != 0 then
-                        blend(left + picture.left + column, top + picture.top + row, cast double(level) / 15.0D)
-                    fi
-                od
+                if level != 0 then
+                    blend(x + i, y, cast double(level) / 15.0D)
+                fi
             od
         si
 
