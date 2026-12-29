@@ -354,9 +354,9 @@ image.sans_text(200.0, 40.0, 24, "Order", Anchor.CENTER, Weight.MEDIUM)
 
 The number after the position is how far apart to draw lines of the text, in
 pixels, and can be any whole number from 8 to 256. For any other height,
-`sans_text` throws `Ghul.ArgumentException`. The letters are the same size as `mono_text` draws them
-with the same height, so you can use both in one line. `sans_text_width` returns
-how wide some text is, for the same height and weight.
+`sans_text` throws `Ghul.ArgumentException`. At the same height, `sans_text`
+letters are the same size as `mono_text` letters, so you can use both in one line.
+`sans_text_width` returns how wide some text is, for a height and a weight.
 
 `Weight.MEDIUM` is slightly thicker than `Weight.REGULAR`, and `Weight.BOLD` is
 thicker again. `italic_text` draws in Fira Sans Italic, and `italic_text_width`
