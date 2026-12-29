@@ -1,0 +1,210 @@
+namespace Raster is
+    use Ghul.Exception
+    use Collections.LIST
+    use Collections.VECTOR
+
+    // Characters that follow each other, with the glyph of the first.
+    class _RANGE(first: int public, count: int public, glyph: int public) is si
+
+    // A ligature, with the glyph of its first character.
+    class _RUN(letters: LIST[char] public, glyph: int public, level: Ligatures public) is
+        is_at(text: string, at: int) -> bool is
+            if at + letters.count > text.length then
+                return false
+            fi
+
+            for i in 0..letters.count do
+                if text[at + i] != letters[i] then
+                    return false
+                fi
+            od
+
+            return true
+        si
+    si
+
+    // The outlines of the characters of a face. The file's format is described
+    // in build/make-outlines/main.ghul.
+    class OUTLINES is
+        MAGIC: string static => "ghul outlines 1\n"
+
+        // The glyph for a character that the font doesn't have.
+        MISSING: int static => 0
+
+        _bytes: ARRAY[ubyte]
+        _at: int
+        _ranges: LIST[_RANGE]
+        _advances: VECTOR[int]
+
+        // Where each outline is in the file.
+        _starts: VECTOR[int]
+
+        // The ligatures, the longest first.
+        runs: LIST[_RUN]
+
+        // How far a line goes above and below the baseline, in the font's
+        // units.
+        ascent: int
+        descent: int
+
+        count: int => _starts.count
+
+        init(data: string) is
+            let compressed = Text.from_base64(data)!
+
+            _bytes = INFLATE.decompress(compressed, 0, compressed.count)
+            _ranges = LIST[_RANGE]()
+            runs = LIST[_RUN]()
+
+            for i in 0..MAGIC.length do
+                if _bytes[i] != cast ubyte(MAGIC[i]) then
+                    throw Exception("the font data is not in a known format")
+                fi
+            od
+
+            _at = MAGIC.length
+
+            let notice_length = _next()
+
+            _at = _at + notice_length
+            ascent = _next()
+            descent = _next()
+
+            for _ in 0.._next() do
+                let first = _next()
+                let count = _next()
+
+                _ranges.add(_RANGE(first, count, _next()))
+            od
+
+            for _ in 0.._next() do
+                let level = if _next() == 1 then Ligatures.USUAL else Ligatures.ALL fi
+                let letters = LIST[char]()
+
+                for _ in 0.._next() do
+                    letters.add(cast char(_next()))
+                od
+
+                runs.add(_RUN(letters, _next(), level))
+            od
+
+            let glyphs = _next()
+
+            _advances = Ghul.Pipes.repeat(0) |> VECTOR(glyphs)
+            _starts = Ghul.Pipes.repeat(0) |> VECTOR(glyphs)
+
+            let start mut = 0
+
+            for i in 0..glyphs do
+                _advances[i] = _next()
+                _starts[i] = start
+                start = start + _next()
+            od
+
+            for i in 0..glyphs do
+                _starts[i] = _starts[i] + _at
+            od
+        si
+
+        _next() -> int is
+            let result mut = 0
+            let shift mut = 0
+
+            do
+                let value = cast int(_bytes[_at])
+
+                _at = _at + 1
+                result = result | ((value & 127) << shift)
+
+                if value < 128 then
+                    return result
+                fi
+
+                shift = shift + 7
+            od
+        si
+
+        glyph(letter: char) -> int is
+            let code = cast int(letter)
+
+            for range in _ranges do
+                if code >= range.first /\ code < range.first + range.count then
+                    return range.glyph + code - range.first
+                fi
+            od
+
+            return MISSING
+        si
+
+        // How far it is from a glyph to the next, in the font's units.
+        advance(glyph: int) -> int => _advances[glyph]
+
+        // The outline of a glyph, as closed lines.
+        outline(glyph: int) -> LIST[LIST[_POINT]] is
+            let result = LIST[LIST[_POINT]]()
+
+            _add(result, glyph, 0, 0)
+
+            return result
+        si
+
+        _add(result: LIST[LIST[_POINT]], glyph: int, dx: int, dy: int) is
+            let at mut = _starts[glyph]
+
+            let next = () => (
+                let result mut = 0
+                let shift mut = 0
+                let value mut = cast int(_bytes[at])
+
+                while value >= 128 do
+                    result = result | ((value & 127) << shift)
+                    shift = shift + 7
+                    at = at + 1
+                    value = cast int(_bytes[at])
+                od
+
+                at = at + 1
+                result | (value << shift)
+            )
+
+            let signed = (value: int) => if value & 1 == 0 then value / 2 else -(value + 1) / 2 fi
+
+            let contours = next() - 1
+
+            if contours < 0 then
+                for _ in 0..next() do
+                    let part = next()
+                    let x = signed(next())
+
+                    _add(result, part, dx + x, dy + signed(next()))
+                od
+
+                return
+            fi
+
+            let counts = LIST[int]()
+
+            for _ in 0..contours do
+                counts.add(next())
+            od
+
+            let x mut = dx
+            let y mut = dy
+
+            for count in counts do
+                let contour = LIST[_POINT]()
+
+                for _ in 0..count do
+                    let across = next()
+
+                    x = x + signed(across >> 1)
+                    y = y + signed(next())
+
+                    contour.add(_POINT(cast double(x), cast double(y), across & 1 == 1))
+                od
+
+                result.add(contour)
+            od
+        si
+    si
+si

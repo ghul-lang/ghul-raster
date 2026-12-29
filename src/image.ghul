@@ -35,6 +35,13 @@ namespace Raster is
 
         _changes: _CHANGES
 
+        // The part of the image that can be drawn on: its first column and
+        // row, and one past its last. It's always on the image.
+        _clip_left: int
+        _clip_top: int
+        _clip_right: int
+        _clip_bottom: int
+
         // The transform from user coordinates to pixels, as the six numbers
         // of an affine map. Identity until `view` says otherwise, so a
         // program that thinks in pixels says nothing.
@@ -57,6 +64,8 @@ namespace Raster is
 
             _pixels = _white(width * height)
             _changes = _CHANGES(width, height)
+            _clip_right = width
+            _clip_bottom = height
 
             _xx = 1.0D
             _xy = 0.0D
@@ -196,11 +205,46 @@ namespace Raster is
         // last clear was to the same color, only the pixels drawn since then
         // have to be set.
         clear(red: ubyte, green: ubyte, blue: ubyte) is
+            if _clip_right - _clip_left < width \/ _clip_bottom - _clip_top < height then
+                clear(red, green, blue, AREA(0, 0, width, height))
+                return
+            fi
+
             let value = _value(red, green, blue)
 
             for (y, from, to) in _changes.clear(value) do
                 _fill_pixels(y * width + from, y * width + to, value)
             od
+        si
+
+        /// Calls a function, and draws only the part of what it draws that is in
+        /// an area of the image. Pixels outside the area don't change, and those
+        /// in it are the same as if you drew without this.
+        ///
+        /// If you call this inside another `clip`, only what is in both areas is
+        /// drawn. What you draw afterwards isn't cut off, also if the function
+        /// throws an exception.
+        ///
+        /// - area: in pixels of the image, whatever `view` you have set
+        /// - draw: draws on this image
+        clip(area: AREA, draw: () -> void) is
+            let left = _clip_left, top = _clip_top, right = _clip_right, bottom = _clip_bottom
+
+            // The last row and column can't be before the first, so that an
+            // empty area stays empty.
+            _clip_left = Ghul.Math.min(Ghul.Math.max(area.left, left), right)
+            _clip_top = Ghul.Math.min(Ghul.Math.max(area.top, top), bottom)
+            _clip_right = Ghul.Math.max(Ghul.Math.min(area.left + area.width, right), _clip_left)
+            _clip_bottom = Ghul.Math.max(Ghul.Math.min(area.top + area.height, bottom), _clip_top)
+
+            try
+                draw()
+            finally
+                _clip_left = left
+                _clip_top = top
+                _clip_right = right
+                _clip_bottom = bottom
+            yrt
         si
 
         /// Sets the pixels of an area to one color. Any part of the area that
@@ -224,7 +268,7 @@ namespace Raster is
 
         // A pixel of the image itself, in pixels, whatever the view says.
         set_pixel(x: int, y: int, red: ubyte, green: ubyte, blue: ubyte) is
-            if x < 0 \/ y < 0 \/ x >= width \/ y >= height then
+            if x < _clip_left \/ y < _clip_top \/ x >= _clip_right \/ y >= _clip_bottom then
                 return
             fi
 
@@ -237,11 +281,15 @@ namespace Raster is
         // rather than choosing a pixel color outright. A position off
         // the image is ignored, as it is for `set_pixel`.
         blend(x: int, y: int, weight: double) is
-            if x < 0 \/ y < 0 \/ x >= width \/ y >= height \/ weight <= 0.0D then
+            if x < _clip_left \/ y < _clip_top \/ x >= _clip_right \/ y >= _clip_bottom \/ weight <= 0.0D then
                 return
             fi
 
-            let covered = if weight > 1.0D then 1.0D else weight fi
+            _blend_inside(x, y, if weight > 1.0D then 1.0D else weight fi)
+        si
+
+        // Does the same for a pixel inside the clip area and a weight up to 1.
+        _blend_inside(x: int, y: int, covered: double) is
             let under = pixel(x, y)
 
             _changes.add(y, x, x + 1)
@@ -327,8 +375,8 @@ namespace Raster is
                     |> map(at => _to_pixel_y(points[at].x, points[at].y))
                     |> ARRAY()
 
-            let top = _clamp(ys |> reduce(ys[0], _least), 0, height)
-            let bottom = _clamp(ys |> reduce(ys[0], _most) + 1.0D, 0, height)
+            let top = _clamp(ys |> reduce(ys[0], _least), _clip_top, _clip_bottom)
+            let bottom = _clamp(ys |> reduce(ys[0], _most) + 1.0D, _clip_top, _clip_bottom)
 
             let row = _ROW(width)
 
@@ -384,12 +432,16 @@ namespace Raster is
         si
 
         // Sets the pixels of a row from one column up to another, all of
-        // them on the image, to one color.
+        // them on the image, to one color. Leaves out the pixels outside the
+        // clip area.
         _paint(
-            y: int, from: int, to: int,
+            y: int, first: int, end: int,
             color: (red: ubyte, green: ubyte, blue: ubyte)
         ) is
-            if from < to then
+            let from = Ghul.Math.max(first, _clip_left)
+            let to = Ghul.Math.min(end, _clip_right)
+
+            if from < to /\ y >= _clip_top /\ y < _clip_bottom then
                 _changes.add(y, from, to)
                 _fill_pixels(y * width + from, y * width + to, _value(color.red, color.green, color.blue))
             fi
@@ -427,8 +479,9 @@ namespace Raster is
         // Every pixel joined to this one and the color it is, recolored.
         // Positions are pixels, as they are for `set_pixel`: the region is
         // a property of the image rather than of what the view describes.
+        // The region ends at the edge of a clip area.
         flood_fill(x: int, y: int) is
-            if x < 0 \/ y < 0 \/ x >= width \/ y >= height then
+            if x < _clip_left \/ y < _clip_top \/ x >= _clip_right \/ y >= _clip_bottom then
                 return
             fi
 
@@ -445,8 +498,8 @@ namespace Raster is
             while pending.count > 0 do
                 let at = pending.pop()
 
-                if at.x >= 0 /\ at.y >= 0 /\
-                    at.x < width /\ at.y < height /\
+                if at.x >= _clip_left /\ at.y >= _clip_top /\
+                    at.x < _clip_right /\ at.y < _clip_bottom /\
                     pixel(at.x, at.y) =~ start
                 then
                     set_pixel(at.x, at.y, _red, _green, _blue)
@@ -604,17 +657,18 @@ namespace Raster is
 
         /// Draws a line of text in Fira Code, a monospaced font, in the current
         /// color. (x, y) is the left end of the baseline, in user coordinates,
-        /// and goes to the nearest whole pixel. Each character takes a cell
-        /// `height` pixels high and half as wide, and a quarter of the cell is
-        /// below the baseline. Ligatures such as `->` and `|>` are drawn joined.
+        /// and goes to the nearest whole pixel. Runs of characters such as `->`
+        /// and `|>` are drawn joined.
         ///
-        /// The font has the printable ASCII characters. Any other is drawn as an
-        /// empty box.
+        /// The font has ASCII, the accented letters of most European languages,
+        /// punctuation, arrows, lines and boxes. A character that it doesn't have
+        /// is drawn as an empty box.
         ///
         /// - x: where the text starts
         /// - y: where its baseline is
-        /// - height: the height of a cell: 16, 20, 24, 32, 40 or 48. Any other throws
-        ///   `Ghul.ArgumentException`
+        /// - height: the height of a cell in pixels: an even number from 8 to 256.
+        ///   Any other throws `Ghul.ArgumentException`. A cell is half as wide as
+        ///   it is high, and a quarter of it is below the baseline
         /// - letters: the text
         mono_text(x: double, y: double, height: int, letters: string) is
             mono_text(x, y, height, letters, Anchor.LEFT, Ligatures.USUAL)
@@ -625,7 +679,7 @@ namespace Raster is
         ///
         /// - x: where the text starts, is centered or ends
         /// - y: where its baseline is
-        /// - height: the height of a cell: 16, 20, 24, 32, 40 or 48
+        /// - height: the height of a cell in pixels: an even number from 8 to 256
         /// - letters: the text
         /// - anchor: which part of the text is at `x`
         mono_text(x: double, y: double, height: int, letters: string, anchor: Anchor) is
@@ -637,7 +691,7 @@ namespace Raster is
         ///
         /// - x: where the text starts, is centered or ends
         /// - y: where its baseline is
-        /// - height: the height of a cell: 16, 20, 24, 32, 40 or 48
+        /// - height: the height of a cell in pixels: an even number from 8 to 256
         /// - letters: the text
         /// - anchor: which part of the text is at `x`
         /// - ligatures: which ligatures to draw
@@ -649,47 +703,94 @@ namespace Raster is
             anchor: Anchor,
             ligatures: Ligatures
         ) is
-            let font = MONO_FONT.of_height(height)
-            let across = cast double(font.width * letters.length)
+            _mono_text(x, y, MONO_FONT.regular(height), letters, anchor, ligatures)
+        si
 
-            let before =
-                case anchor
-                when Anchor.LEFT then 0.0D
-                when Anchor.CENTER then across / 2.0D
-                when Anchor.RIGHT then across
-                esac
+        /// Draws a line of text in Fira Code, as `mono_text` with four arguments
+        /// does.
+        ///
+        /// - x: where the text starts, is centered or ends
+        /// - y: where its baseline is
+        /// - height: the height of a cell in pixels: an even number from 8 to 256
+        /// - letters: the text
+        /// - anchor: which part of the text is at `x`
+        /// - ligatures: which ligatures to draw
+        /// - weight: how thick the letters are: `Weight.REGULAR` or `Weight.BOLD`.
+        ///   `Weight.MEDIUM` throws `Ghul.ArgumentException`
+        mono_text(
+            x: double,
+            y: double,
+            height: int,
+            letters: string,
+            anchor: Anchor,
+            ligatures: Ligatures,
+            weight: Weight
+        ) is
+            _mono_text(x, y, MONO_FONT.of(height, weight), letters, anchor, ligatures)
+        si
 
-            let left = cast int(Ghul.Math.floor(_to_pixel_x(x, y) - before + 0.5D))
-            let top = cast int(Ghul.Math.floor(_to_pixel_y(x, y) + 0.5D)) - font.baseline
-
+        _mono_text(
+            x: double,
+            y: double,
+            font: MONO_FONT,
+            letters: string,
+            anchor: Anchor,
+            ligatures: Ligatures
+        ) is
+            let left = _text_left(x, y, font.width * letters.length, anchor)
+            let top = _text_top(x, y, font.baseline)
             let cells = font.cells(letters, ligatures)
 
             for position in 0..cells.count do
-                let cell = cells[position]
+                _draw_picture(font.picture(cells[position]), left + position * font.width, top)
+            od
+        si
 
-                for row in 0..font.height do
-                    for column in 0..font.width / 2 do
-                        let pair = font.pair(cell, column, row)
+        // The first column of some text that is `across` pixels wide.
+        _text_left(x: double, y: double, across: int, anchor: Anchor) -> int is
+            let before =
+                case anchor
+                when Anchor.LEFT then 0.0D
+                when Anchor.CENTER then cast double(across) / 2.0D
+                when Anchor.RIGHT then cast double(across)
+                esac
 
-                        // Most of a cell is empty.
-                        if pair != 0 then
-                            let x = left + position * font.width + column * 2
+            return cast int(Ghul.Math.floor(_to_pixel_x(x, y) - before + 0.5D))
+        si
 
-                            blend(x, top + row, cast double(pair >> 4) / 15.0D)
-                            blend(x + 1, top + row, cast double(pair & 15) / 15.0D)
-                        fi
-                    od
-                od
+        // The first row of some text.
+        _text_top(x: double, y: double, baseline: int) -> int =>
+            cast int(Ghul.Math.floor(_to_pixel_y(x, y) + 0.5D)) - baseline
+
+        _draw_picture(picture: _PICTURE, left: int, top: int) is
+            let first_x = left + picture.left, first_y = top + picture.top
+            let from = Ghul.Math.max(first_x, _clip_left)
+            let count = Ghul.Math.min(first_x + picture.width, _clip_right) - from
+
+            for y in Ghul.Math.max(first_y, _clip_top)..Ghul.Math.min(first_y + picture.height, _clip_bottom) do
+                _draw_levels(picture.levels, (y - first_y) * picture.width + from - first_x, count, from, y)
+            od
+        si
+
+        // Draws a part of one row of a picture, whose pixels start at `from`. It
+        // has to be inside the clip area.
+        _draw_levels(levels: Collections.VECTOR[ubyte], from: int, count: int, x: int, y: int) is
+            for i in 0..count do
+                let level = cast int(levels[from + i])
+
+                if level != 0 then
+                    _blend_inside(x + i, y, cast double(level) / 15.0D)
+                fi
             od
         si
 
         /// Returns how wide `mono_text` draws some text, in pixels: half of
-        /// `height` for each character.
+        /// `height` for each character, in either weight.
         ///
-        /// - height: the height of a cell: 16, 20, 24, 32, 40 or 48
+        /// - height: the height of a cell in pixels: an even number from 8 to 256
         /// - letters: the text
         mono_text_width(height: int, letters: string) -> int =>
-            MONO_FONT.of_height(height).width * letters.length
+            MONO_FONT.regular(height).width * letters.length
 
         /// Draws a line of text in Fira Sans, a proportional font, in the current
         /// color. (x, y) is the left end of the baseline, in user coordinates,
@@ -697,17 +798,18 @@ namespace Raster is
         /// `mono_text` draws them with the same `height`, so the two go together
         /// in a line.
         ///
-        /// The font has the printable ASCII characters. Any other is drawn as an
-        /// empty box. Its digits have different widths, so use `mono_text` for a
-        /// number that changes.
+        /// The font has ASCII, the accented letters of most European languages,
+        /// punctuation, arrows, and marks such as • and ☐. A character that it
+        /// doesn't have is drawn as an empty box. Its digits have different
+        /// widths, so use `mono_text` for a number that changes.
         ///
         /// - x: where the text starts
         /// - y: where its baseline is
-        /// - height: how far apart lines of the text are: 16, 20, 24, 32 or 40
-        ///   pixels. Any other throws `Ghul.ArgumentException`
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels.
+        ///   Any other throws `Ghul.ArgumentException`
         /// - letters: the text
         sans_text(x: double, y: double, height: int, letters: string) is
-            sans_text(x, y, height, letters, Anchor.LEFT, Weight.REGULAR)
+            sans_text(x, y, height, letters, Anchor.LEFT)
         si
 
         /// Draws a line of text in Fira Sans, as `sans_text` with four arguments
@@ -715,11 +817,11 @@ namespace Raster is
         ///
         /// - x: where the text starts, is centered or ends
         /// - y: where its baseline is
-        /// - height: how far apart lines of the text are: 16, 20, 24, 32 or 40
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
         /// - letters: the text
         /// - anchor: which part of the text is at `x`
         sans_text(x: double, y: double, height: int, letters: string, anchor: Anchor) is
-            sans_text(x, y, height, letters, anchor, Weight.REGULAR)
+            _sans_text(x, y, SANS_FONT.regular(height), letters, anchor)
         si
 
         /// Draws a line of text in Fira Sans, as `sans_text` with four arguments
@@ -727,7 +829,7 @@ namespace Raster is
         ///
         /// - x: where the text starts, is centered or ends
         /// - y: where its baseline is
-        /// - height: how far apart lines of the text are: 16, 20, 24, 32 or 40
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
         /// - letters: the text
         /// - anchor: which part of the text is at `x`
         /// - weight: how thick the letters are
@@ -739,53 +841,65 @@ namespace Raster is
             anchor: Anchor,
             weight: Weight
         ) is
-            let font = SANS_FONT.of(height, weight)
-            let across = cast double(font.width_of(letters))
+            _sans_text(x, y, SANS_FONT.of(height, weight), letters, anchor)
+        si
 
-            let before =
-                case anchor
-                when Anchor.LEFT then 0.0D
-                when Anchor.CENTER then across / 2.0D
-                when Anchor.RIGHT then across
-                esac
-
-            let at mut = cast int(Ghul.Math.floor(_to_pixel_x(x, y) - before + 0.5D))
-            let top = cast int(Ghul.Math.floor(_to_pixel_y(x, y) + 0.5D)) - font.baseline
+        _sans_text(x: double, y: double, font: SANS_FONT, letters: string, anchor: Anchor) is
+            let at mut = _text_left(x, y, font.width_of(letters), anchor)
+            let top = _text_top(x, y, font.baseline)
 
             for letter in letters do
                 let glyph = font.glyph(letter)
 
-                for row in 0..font.height do
-                    for column in 0..glyph.pairs do
-                        let pair = font.pair(glyph, column, row)
-
-                        if pair != 0 then
-                            let to = at + glyph.left + column * 2
-
-                            blend(to, top + row, cast double(pair >> 4) / 15.0D)
-                            blend(to + 1, top + row, cast double(pair & 15) / 15.0D)
-                        fi
-                    od
-                od
-
-                at = at + glyph.advance
+                _draw_picture(font.picture(glyph), at, top)
+                at = at + font.advance(glyph)
             od
         si
 
         /// Returns how wide `sans_text` draws some text, in pixels.
         ///
-        /// - height: how far apart lines of the text are: 16, 20, 24, 32 or 40
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
         /// - letters: the text
         sans_text_width(height: int, letters: string) -> int =>
-            sans_text_width(height, letters, Weight.REGULAR)
+            SANS_FONT.regular(height).width_of(letters)
 
         /// Returns how wide `sans_text` draws some text, in pixels.
         ///
-        /// - height: how far apart lines of the text are: 16, 20, 24, 32 or 40
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
         /// - letters: the text
         /// - weight: how thick the letters are
         sans_text_width(height: int, letters: string, weight: Weight) -> int =>
             SANS_FONT.of(height, weight).width_of(letters)
+
+        /// Draws a line of text in Fira Sans Italic, as `sans_text` does. It is
+        /// as thick as `Weight.REGULAR`.
+        ///
+        /// - x: where the text starts
+        /// - y: where its baseline is
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
+        /// - letters: the text
+        italic_text(x: double, y: double, height: int, letters: string) is
+            italic_text(x, y, height, letters, Anchor.LEFT)
+        si
+
+        /// Draws a line of text in Fira Sans Italic, as `sans_text` does. It is
+        /// as thick as `Weight.REGULAR`.
+        ///
+        /// - x: where the text starts, is centered or ends
+        /// - y: where its baseline is
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
+        /// - letters: the text
+        /// - anchor: which part of the text is at `x`
+        italic_text(x: double, y: double, height: int, letters: string, anchor: Anchor) is
+            _sans_text(x, y, SANS_FONT.italic(height), letters, anchor)
+        si
+
+        /// Returns how wide `italic_text` draws some text, in pixels.
+        ///
+        /// - height: how far apart lines of the text are: from 8 to 256 pixels
+        /// - letters: the text
+        italic_text_width(height: int, letters: string) -> int =>
+            SANS_FONT.italic(height).width_of(letters)
 
         // The image as a PNG: signature, header, one block of image data and
         // an end marker. Each scanline carries filter byte 0, so what is
@@ -1012,7 +1126,7 @@ namespace Raster is
             let wide = (half + 0.5D) * across
             let solid = (half - 0.5D - 1.0e-6D) * across
 
-            for y in Ghul.Math.max(top, 0)::Ghul.Math.min(bottom, height - 1) do
+            for y in Ghul.Math.max(top, _clip_top)::Ghul.Math.min(bottom, _clip_bottom - 1) do
                 if is_steep then
                     let off = cast double(y) + 0.5D - y0
                     let middle = x0 + off * slope
@@ -1038,9 +1152,9 @@ namespace Raster is
                 fi
 
                 let first =
-                    Ghul.Math.max(Ghul.Math.max(left, 0), cast int(Ghul.Math.floor(Ghul.Math.max(row.from, cast double(left)))) - 1)
+                    Ghul.Math.max(Ghul.Math.max(left, _clip_left), cast int(Ghul.Math.floor(Ghul.Math.max(row.from, cast double(left)))) - 1)
                 let last =
-                    Ghul.Math.min(Ghul.Math.min(right, width - 1), cast int(Ghul.Math.ceiling(Ghul.Math.min(row.to, cast double(right)))) + 1)
+                    Ghul.Math.min(Ghul.Math.min(right, _clip_right - 1), cast int(Ghul.Math.ceiling(Ghul.Math.min(row.to, cast double(right)))) + 1)
 
                 let solid_from mut = last + 1
                 let solid_to mut = last + 1
@@ -1091,8 +1205,8 @@ namespace Raster is
             x0: double, y0: double,
             x1: double, y1: double
         ) is
-            let from = Ghul.Math.max(0, cast int(middle - wide + 0.5D + 1.0e-6D))
-            let to = Ghul.Math.min(width, cast int(middle + wide + 0.5D - 1.0e-6D))
+            let from = Ghul.Math.max(_clip_left, cast int(middle - wide + 0.5D + 1.0e-6D))
+            let to = Ghul.Math.min(_clip_right, cast int(middle + wide + 0.5D - 1.0e-6D))
 
             if from >= to then
                 return

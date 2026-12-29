@@ -182,6 +182,17 @@ part of the image, give it an `AREA` too: `image.clear(0ub, 0ub, 0ub, AREA(10, 2
 100, 50))` paints 100 by 50 pixels, starting 10 from the left and 20 from the top.
 `set_pixel` with no color writes the current one.
 
+To draw on only a part of the image, call `clip` with an `AREA` and a function that
+draws. Whatever the function draws outside the area is cut off:
+
+```ghul
+image.clip(AREA(10, 20, 100, 50), () is
+    image.sans_text(0.0, 40.0, 24, "This is cut off at both ends")
+si)
+```
+
+If you call `clip` inside another `clip`, you can draw only on what is in both areas.
+
 `set_pixel` writes a pixel outright and `pixel` reads one back. `blend` lays
 part of the current color over what is already there. A program that draws its
 own shapes needs it to antialias them. A position outside the image is
@@ -305,15 +316,16 @@ image.mono_text(10.0, 40.0, 24, "xs |> map(x => x * 2)")
 ```
 
 The position is the left end of the baseline. The number after it is the height
-of a character's cell in pixels, which can be 16, 20, 24, 32, 40 or 48. For any
+of a character's cell, in pixels. It can be any even number from 8 to 256. For any
 other height, `mono_text` throws `Ghul.ArgumentException`. A cell is half as wide
 as it is high, so `mono_text_width` returns half the height for each character.
 Draw lines of text one height apart. A quarter of the cell is below the baseline.
 
-The characters are drawn ahead of time at those sizes, so the text is always
-upright, isn't scaled, and starts at a whole pixel. The font has the printable
-ASCII characters, and any other is drawn as an empty box. For any other size, or
-for text that reads upwards, use `text` or `upward_text`.
+The text is always upright, isn't scaled by the view, and starts at a whole
+pixel. For text that reads upwards, use `upward_text`. The font has ASCII, the
+letters of most European languages that use the Latin alphabet, punctuation,
+arrows, some mathematical signs, and lines and boxes such as `├──`. A character
+that it doesn't have is drawn as an empty box.
 
 Runs of characters such as `->`, `|>` and `!=` are drawn joined, as ligatures. To
 choose which, give an `Anchor` and one of `Ligatures.OFF`, `Ligatures.USUAL` and
@@ -322,6 +334,12 @@ choose which, give an `Anchor` and one of `Ligatures.OFF`, `Ligatures.USUAL` and
 
 ```ghul
 image.mono_text(10.0, 40.0, 24, "a /\\ b", Anchor.LEFT, Ligatures.ALL)
+```
+
+For thicker letters, add `Weight.BOLD`:
+
+```ghul
+image.mono_text(10.0, 40.0, 24, "let x = 1", Anchor.LEFT, Ligatures.USUAL, Weight.BOLD)
 ```
 
 ### Proportional text
@@ -335,15 +353,19 @@ image.sans_text(200.0, 40.0, 24, "Order", Anchor.CENTER, Weight.MEDIUM)
 ```
 
 The number after the position is how far apart to draw lines of the text, in
-pixels, and can be 16, 20, 24, 32 or 40. For any other height, `sans_text` throws
-`Ghul.ArgumentException`. The letters are the same size as `mono_text` draws them
-with the same height, so you can use both in one line. `sans_text_width` returns
-how wide some text is, for the same height and weight.
+pixels, and can be any whole number from 8 to 256. For any other height,
+`sans_text` throws `Ghul.ArgumentException`. At the same height, `sans_text`
+letters are the same size as `mono_text` letters, so you can use both in one line.
+`sans_text_width` returns how wide some text is, for a height and a weight.
 
-`Weight.MEDIUM` is slightly thicker than `Weight.REGULAR`. The digits have
-different widths, so use `mono_text` for a number that changes or a column of
-numbers. As with `mono_text`, the text is upright, isn't scaled and starts at a
-whole pixel, and the font has the printable ASCII characters.
+`Weight.MEDIUM` is slightly thicker than `Weight.REGULAR`, and `Weight.BOLD` is
+thicker again. `italic_text` draws in Fira Sans Italic, and `italic_text_width`
+returns how wide that text is.
+
+The digits have different widths, so use `mono_text` for a number that changes or
+a column of numbers. As with `mono_text`, the text is upright, isn't scaled and
+starts at a whole pixel. The font has the same characters, except for lines and
+boxes. It also has marks such as •, ☐ and ✓.
 
 ## Saying where an image belongs
 
@@ -404,41 +426,42 @@ does not.
 
 ### Fira Code
 
-`mono_text` uses [Fira Code](https://github.com/tonsky/FiraCode) Regular 6.002,
-converted to pixels at six sizes, with only the ASCII characters and the
-ligatures. It is copyright 2014-2021 The Fira Code Project Authors, who don't
-endorse this version.
-
-The font data is under the SIL Open Font License, Version 1.1, and not this
-repository's MIT license. That covers `fonts/fira-code-*.font` and
-`src/mono-font-data.ghul`. The license is in `fonts/fira-code-OFL.txt`, and in
-`fonts/` in the package. If you distribute the library, or a program that has the
-font in it, include that file. The license doesn't apply to pictures that you
-draw with the font.
-
-The `.font` files are smaller copies of the ones in
-[ghūl OS](https://github.com/ghul-lang/ghul-os). Their format is described in its
-[fonts/FORMAT.md](https://github.com/ghul-lang/ghul-os/blob/main/fonts/FORMAT.md).
-`build/embed-mono-font.sh` compresses them into `src/mono-font-data.ghul`. A
-WebAssembly or native program only has the font in it if it calls `mono_text` or
-`mono_text_width`.
+`mono_text` uses [Fira Code](https://github.com/tonsky/FiraCode) Regular and Bold
+6.002, with only some of the characters and ligatures. It is copyright 2014-2021
+The Fira Code Project Authors, who don't endorse this version.
 
 ### Fira Sans
 
-`sans_text` uses [Fira Sans](https://github.com/mozilla/Fira) Regular and Medium
-4.203, converted to pixels at five sizes, with only the ASCII characters. It is
+`sans_text` and `italic_text` use [Fira Sans](https://github.com/mozilla/Fira)
+Regular, Medium, Bold and Italic 4.203, with only some of the characters. It is
 copyright 2012-2016 The Mozilla Foundation and Telefonica S.A., who don't endorse
-this version.
+this version. A few symbols that Fira Sans doesn't have, such as ■ and ↔, are from
+Fira Code. In both fonts, ☐, ☑, ☒ and ✓ are drawn for this library.
 
-This font data is also under the SIL Open Font License, Version 1.1. That covers
-`fonts/fira-sans-*.font` and `src/sans-font-data.ghul`. The license is in
-`fonts/fira-sans-OFL.txt`. The package also has it in `fonts/`. If you distribute
-the library, or a program that has the font in it, include that file.
+### License
 
-`build/embed-sans-font.sh --make` downloads Fira Sans, makes the `.font` files and
-compresses them into `src/sans-font-data.ghul`. Their format is described in
-`build/make-sans-font/main.ghul`. A WebAssembly or native program only has the
-font in it if it calls `sans_text` or `sans_text_width`.
+The data of both is under the SIL Open Font License, Version 1.1, and not this
+repository's MIT license. That covers `fonts/*.outlines`,
+`src/mono-font-data.ghul` and `src/sans-font-data.ghul`. The licenses are in
+`fonts/fira-code-OFL.txt` and `fonts/fira-sans-OFL.txt`, and in `fonts/` in the
+package. If you distribute the library, or a program that has one of the fonts in
+it, include its license. For Fira Sans, include both. The licenses don't apply to
+pictures that you draw with the fonts.
+
+### How they are stored
+
+The library has the outlines of the characters, and draws a character at a size
+the first time you use it. So another size doesn't make a program larger, but
+another font or weight does. In a WebAssembly or native program:
+
+- `mono_text` and `sans_text` without a `Weight` add only the regular font
+- `mono_text` with a `Weight` adds the regular and the bold, and `sans_text` with
+  a `Weight` adds all three weights
+- `italic_text` adds the italic
+
+`build/embed-fonts.sh --make` downloads the fonts, copies the outlines into the
+`.outlines` files, and compresses those into the source files.
+`build/make-outlines/main.ghul` describes the format of the `.outlines` files.
 
 ## Tests
 

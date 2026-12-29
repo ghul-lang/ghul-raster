@@ -1,7 +1,7 @@
 namespace Raster is
     use Ghul.ArgumentException
-    use Ghul.Exception
     use Collections.LIST
+    use Collections.VECTOR
 
     /// Which ligatures `mono_text` draws. A ligature is a run of characters
     /// drawn joined, in as many cells as it has characters.
@@ -16,45 +16,14 @@ namespace Raster is
         ALL
     si
 
-    // Characters that follow each other, with the cell of the first.
-    class _RANGE(first: int public, count: int public, cell: int public) is si
-
-    // A ligature, with the cell of its first character.
-    class _RUN(letters: LIST[char] public, cell: int public, level: Ligatures public) is
-        is_at(text: string, at: int) -> bool is
-            if at + letters.count > text.length then
-                return false
-            fi
-
-            for i in 0..letters.count do
-                if text[at + i] != letters[i] then
-                    return false
-                fi
-            od
-
-            return true
-        si
-    si
-
-    // A monospaced face drawn ahead of time at one size: a cell of coverage
-    // for each character, rather than strokes or an outline to scale. The
-    // cells are ghūl OS's, which describes the format they are held in:
-    // https://github.com/ghul-lang/ghul-os/blob/main/fonts/FORMAT.md
+    // A monospaced face at one size. A character is drawn from its outline the
+    // first time that it is used.
     //
     // The faces are made from Fira Code, and are under the license in
     // fonts/fira-code-OFL.txt.
     class MONO_FONT is
-        MAGIC: string static => "ghul font 1\n"
-
-        // The cell for a character that the font doesn't have.
-        MISSING: int static => 0
-
-        _bytes: ARRAY[ubyte]
-        _cells_at: int
-        _ranges: LIST[_RANGE]
-
-        // The longest first.
-        _runs: LIST[_RUN]
+        _outlines: OUTLINES
+        _pictures: VECTOR[_PICTURE?]
 
         // The size of a cell in pixels.
         width: int
@@ -63,119 +32,46 @@ namespace Raster is
         // The rows above the baseline.
         baseline: int => height * 3 / 4
 
-        init(bytes: ARRAY[ubyte]) is
-            for i in 0..MAGIC.length do
-                if bytes[i] != cast ubyte(MAGIC[i]) then
-                    throw Exception("the font data is not in a known format")
-                fi
-            od
-
-            _bytes = bytes
-            _ranges = LIST[_RANGE]()
-            _runs = LIST[_RUN]()
-
-            let at mut = MAGIC.length
-
-            let next = () => (
-                let value =
-                    cast int(bytes[at]) |
-                    (cast int(bytes[at + 1]) << 8) |
-                    (cast int(bytes[at + 2]) << 16) |
-                    (cast int(bytes[at + 3]) << 24)
-
-                at = at + 4
-
-                value
-            )
-
-            width = next()
-            height = next()
-
-            // How many cells there are, which nothing here has a use for.
-            next()
-
-            let ranges = next()
-            let runs = next()
-            let notice_length = next()
-
-            for _ in 0..ranges do
-                let first = next()
-                let count = next()
-                let cell = next()
-
-                _ranges.add(_RANGE(first, count, cell))
-            od
-
-            for _ in 0..runs do
-                let level = if next() == 1 then Ligatures.USUAL else Ligatures.ALL fi
-                let cell = next()
-                let length = next()
-                let letters = LIST[char]()
-
-                for i in 0..4 do
-                    let letter = cast char(next())
-
-                    if i < length then
-                        letters.add(letter)
-                    fi
-                od
-
-                _runs.add(_RUN(letters, cell, level))
-            od
-
-            _cells_at = at + notice_length
-        si
-
-        // The face whose cells are `height` pixels high. Each is read the
-        // first time something is drawn with it.
-        of_height(height: int) -> MONO_FONT static is
-            // The list is replaced rather than added to, so a thread that is
-            // reading it sees a whole one.
-            let fonts = LIST[MONO_FONT]()
-
-            if let read = _fonts then
-                for font in read do
-                    if font.height == height then
-                        return font
-                    fi
-
-                    fonts.add(font)
-                od
+        init(outlines: OUTLINES, height: int) is
+            if height % 2 != 0 then
+                throw ArgumentException("monospaced text can't be {height} pixels high: use an even number")
             fi
 
-            let data = Text.from_base64(_data(height))!
-            let font = MONO_FONT(INFLATE.decompress(data, 0, data.count))
-
-            fonts.add(font)
-            _fonts = fonts
-
-            return font
+            self.height = height
+            width = height / 2
+            _outlines = outlines
+            _pictures = Ghul.Pipes.repeat[_PICTURE?](null) |> VECTOR(outlines.count)
         si
 
-        _fonts: LIST[MONO_FONT]? static
+        // Each weight is read the first time that it is used. A native or wasm
+        // program only has the ones that it refers to.
+        _regular: _SIZES[MONO_FONT]? static
+        _bold: _SIZES[MONO_FONT]? static
 
-        _data(height: int) -> string static =>
-            case height
-            when 16 then MONO_FONT_DATA.HEIGHT_16
-            when 20 then MONO_FONT_DATA.HEIGHT_20
-            when 24 then MONO_FONT_DATA.HEIGHT_24
-            when 32 then MONO_FONT_DATA.HEIGHT_32
-            when 40 then MONO_FONT_DATA.HEIGHT_40
-            when 48 then MONO_FONT_DATA.HEIGHT_48
-            else throw ArgumentException("monospaced text can't be {height} pixels high: use 16, 20, 24, 32, 40 or 48")
+        regular(height: int) -> MONO_FONT static is
+            let sizes = _regular ?? _SIZES[MONO_FONT](OUTLINES(MONO_FONT_DATA.REGULAR))
+
+            _regular = sizes
+
+            return sizes.of(height, (outlines, height) => MONO_FONT(outlines, height))
+        si
+
+        _bold_of(height: int) -> MONO_FONT static is
+            let sizes = _bold ?? _SIZES[MONO_FONT](OUTLINES(MONO_FONT_DATA.BOLD))
+
+            _bold = sizes
+
+            return sizes.of(height, (outlines, height) => MONO_FONT(outlines, height))
+        si
+
+        of(height: int, weight: Weight) -> MONO_FONT static =>
+            case weight
+            when Weight.BOLD then _bold_of(height)
+            when Weight.MEDIUM then throw ArgumentException("monospaced text can't be Weight.MEDIUM: use Weight.REGULAR or Weight.BOLD")
+            else regular(height)
             esac
 
-        cell(letter: char) -> int is
-            let code = cast int(letter)
-
-            for range in _ranges do
-                if code >= range.first /\ code < range.first + range.count then
-                    return range.cell + code - range.first
-                fi
-            od
-
-            return MISSING
-        si
+        cell(letter: char) -> int => _outlines.glyph(letter)
 
         // The cell to draw for each character of some text.
         cells(letters: string, ligatures: Ligatures) -> LIST[int] is
@@ -184,7 +80,7 @@ namespace Raster is
             while result.count < letters.length do
                 if let run = _run_at(letters, result.count, ligatures) then
                     for i in 0..run.letters.count do
-                        result.add(run.cell + i)
+                        result.add(run.glyph + i)
                     od
                 else
                     result.add(cell(letters[result.count]))
@@ -196,7 +92,7 @@ namespace Raster is
 
         // The longest ligature that starts at a character.
         _run_at(letters: string, at: int, ligatures: Ligatures) -> _RUN? is
-            for run in _runs do
+            for run in _outlines.runs do
                 if run.level <= ligatures /\ run.is_at(letters, at) then
                     return run
                 fi
@@ -205,9 +101,47 @@ namespace Raster is
             return null
         si
 
-        // How much of two pixels of a cell is covered, each from 0 to 15, with
-        // the left one in the high four bits.
-        pair(cell: int, x: int, y: int) -> int =>
-            cast int(_bytes[_cells_at + (cell * height + y) * (width / 2) + x])
+        picture(cell: int) -> _PICTURE is
+            if let picture = _pictures[cell] then
+                return picture
+            fi
+
+            // The glyphs of a ligature are drawn together, since a part of one
+            // can be in another's cell.
+            for run in _outlines.runs do
+                if cell >= run.glyph /\ cell < run.glyph + run.letters.count then
+                    return _draw(run.glyph, run.letters.count, cell)
+                fi
+            od
+
+            return _draw(cell, 1, cell)
+        si
+
+        // Draws glyphs that are next to each other, splits the drawing into
+        // cells, and returns one of them.
+        _draw(first: int, count: int, cell: int) -> _PICTURE is
+            let across = _outlines.advance(OUTLINES.MISSING)
+            let scale = cast double(width) / cast double(across)
+
+            // An empty cell on each side is for the parts of a glyph that go
+            // over the edge.
+            let filling = _FILLING(width * (count + 2), height)
+
+            for i in 0..count do
+                let left = cast double(i + 1) * cast double(across)
+
+                filling.add(
+                    _outlines.outline(first + i),
+                    x => (x + left) * scale,
+                    y => (cast double(_outlines.ascent) - y) * scale
+                )
+            od
+
+            for i in 0..count do
+                _pictures[first + i] = filling.picture((i + 1) * width, width, 0)
+            od
+
+            return _pictures[cell]!
+        si
     si
 si

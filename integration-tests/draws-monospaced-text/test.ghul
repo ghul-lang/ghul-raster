@@ -51,8 +51,8 @@ image.mono_text(360.0, 424.0, 24, "center", Anchor.CENTER)
 image.mono_text(360.0, 448.0, 24, "right", Anchor.RIGHT)
 image.mono_text(360.0, 480.0, 32, "Highway", Anchor.CENTER)
 
-// Not ASCII, so a box for each.
-image.mono_text(10.0, 480.0, 32, "é→")
+// The font doesn't have these, so a box for each.
+image.mono_text(10.0, 480.0, 32, "日本")
 
 image.color(20ub, 120ub, 60ub)
 image.mono_text(-12.0, 556.0, 48, "off the edges of the image -> =>")

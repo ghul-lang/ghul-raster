@@ -51,8 +51,8 @@ image.sans_text(360.0, 344.0, 24, "center", Anchor.CENTER)
 image.sans_text(360.0, 368.0, 24, "right", Anchor.RIGHT)
 image.sans_text(360.0, 400.0, 32, "Highway", Anchor.CENTER)
 
-// Not ASCII, so a box for each.
-image.sans_text(10.0, 400.0, 32, "é→")
+// The font doesn't have these, so a box for each.
+image.sans_text(10.0, 400.0, 32, "日本")
 
 image.color(20ub, 120ub, 60ub)
 image.sans_text(-12.0, 616.0, 40, "off the edges of the image, at the bottom and both of the sides")
@@ -61,7 +61,7 @@ image.sans_text(640.0, 8.0, 32, "top edge")
 write_line("{image.sans_text_width(16, "Order")} {image.sans_text_width(16, "Order", Weight.MEDIUM)} {image.sans_text_width(40, "")}")
 
 try
-    image.sans_text(0.0, 0.0, 48, "no")
+    image.sans_text(0.0, 0.0, 300, "no")
 catch e: Ghul.ArgumentException
     write_line(e.message)
 yrt

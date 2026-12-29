@@ -1,0 +1,74 @@
+use default
+use Raster.Anchor
+use Raster.IMAGE
+use Raster.Ligatures
+use Raster.Weight
+
+// Large sizes, bold and italic, and characters that aren't ASCII.
+let image = IMAGE(1100, 950)
+
+image.clear(250ub, 248ub, 240ub)
+image.color(20ub, 20ub, 30ub)
+
+image.sans_text(10.0, 60.0, 64, "Heading, 64 pixels", Anchor.LEFT, Weight.BOLD)
+image.sans_text(10.0, 120.0, 48, "Heading, 48 pixels", Anchor.LEFT, Weight.BOLD)
+image.sans_text(660.0, 120.0, 48, "and regular ū")
+
+let x mut = 10.0
+
+let write = (words: string) is
+    image.sans_text(x, 160.0, 24, words)
+    x = x + double(image.sans_text_width(24, words))
+si
+
+let write_thick = (words: string, weight: Weight) is
+    image.sans_text(x, 160.0, 24, words, Anchor.LEFT, weight)
+    x = x + double(image.sans_text_width(24, words, weight))
+si
+
+write("Some words are ")
+write_thick("bold", Weight.BOLD)
+write(", some are ")
+image.italic_text(x, 160.0, 24, "italic")
+x = x + double(image.italic_text_width(24, "italic"))
+write(" and some are ")
+write_thick("medium", Weight.MEDIUM)
+write(".")
+
+let lines = [
+    "¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞß",
+    "àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿĀāĂăĄąĆćĈĉĊċČčĎďĐđĒēĔĕĖėĘęĚě",
+    "ĜĝĞğĠġĢģĤĥĦħĨĩĪīĬĭĮįİıĲĳĴĵĶķĸĹĺĻļĽľĿŀŁłŃńŅņŇňŉŊŋŌōŎŏŐőŒœŔŕŖŗŘř",
+    "ŚśŜŝŞşŠšŢţŤťŦŧŨũŪūŬŭŮůŰűŲųŴŵŶŷŸŹźŻżŽž",
+    "‐‑‒–—― ‘a’ ‚b‘ “c” „d“ †‡• … ‰ ‹e› € ™ ←↑→↓↔↕ ∂∏∑−√∞∫≈≠≤≥ ■□▪▶○● ☐☑☒ ✓✔"
+]
+
+for (row, line) in lines |> index() do
+    let y = 200.0 + double(row) * 28.0
+
+    image.sans_text(10.0, y, 24, line)
+    image.sans_text(10.0, y + 150.0, 24, line, Anchor.LEFT, Weight.BOLD)
+    image.italic_text(10.0, y + 300.0, 24, line)
+    image.mono_text(10.0, y + 450.0, 24, line, Anchor.LEFT, Ligatures.OFF)
+    image.mono_text(10.0, y + 600.0, 24, line, Anchor.LEFT, Ligatures.OFF, Weight.BOLD)
+od
+
+image.mono_text(800.0, 160.0, 24, "├── src |> map()")
+image.mono_text(800.0, 184.0, 24, "└── ┌─┐║█░ -> !=", Anchor.LEFT, Ligatures.USUAL, Weight.BOLD)
+
+try
+    image.mono_text(0.0, 0.0, 20, "no", Anchor.LEFT, Ligatures.USUAL, Weight.MEDIUM)
+catch e: Ghul.ArgumentException
+    write_line(e.message)
+yrt
+
+for height in [6, 258] do
+    try
+        image.mono_text(0.0, 0.0, height, "no")
+    catch e: Ghul.ArgumentException
+        write_line(e.message)
+    yrt
+od
+
+image.write("more.png")
+image.show("more.png")

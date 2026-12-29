@@ -1,5 +1,5 @@
 {
-    "name": "subset-font",
+    "name": "make-outlines",
     "kind": "program",
     "targets": ["native"],
     "sources": ["*.ghul"],

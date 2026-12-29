@@ -1,0 +1,10 @@
+{
+    "name": "clips-to-an-area",
+    "kind": "program",
+    "targets": ["wasm", "llvm"],
+    "sources": ["*.ghul"],
+    "dependencies": {
+        "ghul-runtime": { "version": ">=0.0.0" },
+        "ghul-raster": { "path": "../.." }
+    }
+}
