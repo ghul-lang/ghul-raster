@@ -4,6 +4,7 @@
 //   make-outlines mono <font.ttf> <outlines>
 //
 // `sans` takes a character that the first font doesn't have from the second, scaled so that lines are the same height.
+// Both draw the marks of a list of tasks themselves.
 // `mono` adds the ligatures.
 //
 // A number in the file has one byte for each seven bits, with the lowest first. The top bit is set in every byte but the
@@ -190,6 +191,72 @@ box(left: double, right: double, top: double, thickness: double) -> Outline => O
     rectangle(left + thickness, thickness, right - thickness, top - thickness) |> reverse() |> LIST()
 ])
 
+// Returns a straight line with a width. Its corners go around in the same direction as those of `rectangle`, so that lines
+// can be over each other.
+stroke(from_x: double, from_y: double, to_x: double, to_y: double, width: double) -> LIST[Point] is
+    let length = sqrt((to_x - from_x) * (to_x - from_x) + (to_y - from_y) * (to_y - from_y))
+    let across = (to_y - from_y) / length * width / -2.0, up = (to_x - from_x) / length * width / 2.0
+
+    [
+        Point(from_x + across, from_y + up, true), Point(to_x + across, to_y + up, true),
+        Point(to_x - across, to_y - up, true), Point(from_x - across, from_y - up, true)
+    ] |> LIST()
+si
+
+// The marks of a list of tasks, which are the same in every weight: an empty box, one with a check mark, one with a cross,
+// and a check mark.
+MARKS: int[] => [0x2610, 0x2611, 0x2612, 0x2713]
+
+/// Draws one of `MARKS`.
+///
+/// - left, bottom: the corner of the box
+/// - size: how wide and high the box is
+mark(character: int, left: double, bottom: double, size: double) -> Outline is
+    let result = Outline()
+    let line = size * 0.08
+    let add = (from_x: double, from_y: double, to_x: double, to_y: double, width: double) is
+        result.add(stroke(left + size * from_x, bottom + size * from_y, left + size * to_x, bottom + size * to_y, size * width))
+    si
+
+    if character != 0x2713 then
+        result.add(rectangle(left, bottom, left + size, bottom + size))
+        result.add(rectangle(left + line, bottom + line, left + size - line, bottom + size - line) |> reverse() |> LIST())
+    fi
+
+    case character
+    when 0x2611 then
+        add(0.22, 0.52, 0.46, 0.25, 0.11)
+        add(0.39, 0.25, 0.79, 0.77, 0.11)
+    when 0x2612 then
+        add(0.25, 0.25, 0.75, 0.75, 0.10)
+        add(0.25, 0.75, 0.75, 0.25, 0.10)
+    when 0x2713 then
+        add(0.06, 0.46, 0.38, 0.10, 0.13)
+        add(0.29, 0.10, 0.90, 0.92, 0.13)
+    else
+    esac
+
+    result
+si
+
+// How much space to leave on each side of a glyph from the other font.
+SPACE: double => 70.0
+
+// The arrows that point both ways, which Fira Code draws wider than a cell, and how wide to make them instead.
+WIDE: int[] => [0x2194, 0x2195]
+WIDE_TO: double => 1040.0
+
+// Returns how far left and right an outline goes.
+sides(outline: Outline) -> (left: double, right: double) is
+    let across = outline |> flat_map(line => line) |> map(p => p.x) |> LIST()
+
+    (across |> min() ?? 0.0, across |> max() ?? 0.0)
+si
+
+// Returns an outline made larger or smaller around a point on the baseline, and then moved to the right.
+scaled(outline: Outline, scale: double, around: double, right: double, up: double) -> Outline =>
+    Outline([[Point((p.x - around) * scale + right, (p.y - up) * scale + up, p.is_on) for p in line] |> LIST() for line in outline])
+
 make(font: TRUE_TYPE, other: TRUE_TYPE?, name: string) -> ARRAY[ubyte] is
     let glyphs = GLYPHS(font)
     let groups = LIST[(first: int, count: int, glyph: int)]()
@@ -207,14 +274,32 @@ make(font: TRUE_TYPE, other: TRUE_TYPE?, name: string) -> ARRAY[ubyte] is
             if same == character then return numbers[to] fi
         od
 
-        if let glyph = font.glyph(character) then return glyphs.add(glyph) fi
+        if MARKS |> any(m => m == character) then
+            return
+                if other? then
+                    glyphs.add(mark(character, 90.0, 0.0, 690.0), 870)
+                else
+                    glyphs.add(mark(character, 100.0, 190.0, 1000.0), 1200)
+                fi
+        fi
+
+        if let glyph = font.glyph(character) then
+            let outline = font.outline(glyph)
+            let (left, right) = sides(outline)
+
+            if !(WIDE |> any(w => w == character)) \/ right - left <= WIDE_TO then return glyphs.add(glyph) fi
+
+            let middle = (left + right) / 2.0
+            return glyphs.add(scaled(outline, WIDE_TO / (right - left), middle, double(font.advance(glyph)) / 2.0, 689.0), font.advance(glyph))
+        fi
 
         if other? then
             if let glyph = other.glyph(character) then
                 let scale = double(font.ascent - font.descent) / double(other.ascent - other.descent)
-                let outline = Outline([[Point(p.x * scale, p.y * scale, p.is_on) for p in line] |> LIST() for line in other.outline(glyph)])
+                let outline = other.outline(glyph)
+                let (left, right) = sides(outline)
 
-                return glyphs.add(outline, round(double(other.advance(glyph)) * scale))
+                return glyphs.add(scaled(outline, scale, left, SPACE, 0.0), round((right - left) * scale + SPACE * 2.0))
             fi
         fi
 

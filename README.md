@@ -424,8 +424,8 @@ The Fira Code Project Authors, who don't endorse this version.
 `sans_text` and `italic_text` use [Fira Sans](https://github.com/mozilla/Fira)
 Regular, Medium, Bold and Italic 4.203, with only some of the characters. It is
 copyright 2012-2016 The Mozilla Foundation and Telefonica S.A., who don't endorse
-this version. A few marks that Fira Sans doesn't have, such as ☐ and ✓, are from
-Fira Code.
+this version. A few symbols that Fira Sans doesn't have, such as ■ and ↔, are from
+Fira Code. In both fonts, ☐, ☑, ☒ and ✓ are drawn for this library.
 
 ### License
 
