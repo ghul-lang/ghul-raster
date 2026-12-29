@@ -1,0 +1,176 @@
+use default
+use Raster.Anchor
+use Raster.AREA
+use Raster.IMAGE
+
+// Draws each thing twice: on the whole image, and with a clip. Inside the
+// area the two have to be the same, and outside it nothing can change.
+
+WIDTH: int => 160
+HEIGHT: int => 120
+
+background() -> IMAGE is
+    let image = IMAGE(WIDTH, HEIGHT);
+
+    for y in 0..HEIGHT do
+        for x in 0..WIDTH do
+            image.set_pixel(x, y, ubyte(255 - x), ubyte(255 - y), ubyte(200 + (x + y) % 8));
+        od
+    od
+
+    image.color(30ub, 60ub, 90ub);
+
+    return image;
+si
+
+is_in(area: AREA, x: int, y: int) -> bool =>
+    x >= area.left /\ x < area.left + area.width /\ y >= area.top /\ y < area.top + area.height
+
+// How many pixels are wrong. `clipped` was drawn with only `area` visible.
+differences(before: IMAGE, whole: IMAGE, clipped: IMAGE, area: AREA) -> int =>
+    (0..HEIGHT) |> map(y =>
+        (0..WIDTH) |> count(x =>
+            clipped.pixel(x, y) !~ (if is_in(area, x, y) then whole else before fi).pixel(x, y))) |> sum()
+
+changed(before: IMAGE, after: IMAGE) -> int =>
+    (0..HEIGHT) |> map(y => (0..WIDTH) |> count(x => before.pixel(x, y) !~ after.pixel(x, y))) |> sum()
+
+check(what: string, draw: (IMAGE) -> void) is
+    let areas = [
+        AREA(40, 30, 70, 50), AREA(-20, -10, 60, 55), AREA(97, 61, 500, 500),
+        AREA(0, 0, WIDTH, HEIGHT), AREA(50, 40, 1, 1), AREA(60, 50, 0, 0), AREA(300, 300, 5, 5)
+    ];
+
+    let before = background();
+    let whole = background();
+    let wrong mut = 0;
+
+    draw(whole);
+
+    for area in areas do
+        let clipped = background();
+
+        clipped.clip(area, () => draw(clipped));
+        wrong = wrong + differences(before, whole, clipped, area);
+    od
+
+    let is_drawn = changed(before, whole) > 50;
+
+    write_line("{what}: {if wrong == 0 /\ is_drawn then "right" else "{wrong} pixels are wrong, drawn: {is_drawn}" fi}");
+si
+
+check("pixels", image is
+    for i in 0..HEIGHT do
+        image.set_pixel(i, i);
+        image.blend(i + 10, i, 0.4);
+    od
+si);
+
+check("short strokes", image is
+    for i in 0..40 do
+        image.stroke(0.5 + i / 8.0);
+        image.line(i * 4.0, i * 2.7, i * 4.0 + 7.3, i * 3.1);
+    od
+si);
+
+check("long strokes", image is
+    for i in 0..12 do
+        image.stroke(1.0 + i);
+        image.line(-30.0 + i * 17.0, -10.0, 190.0 - i * 21.5, 130.0);
+        image.line(-10.0, i * 10.0, 170.0, 5.0 + i * 9.0);
+    od
+si);
+
+check("a polygon", image => image.fill([(20.5, 10.2), (150.1, 40.7), (90.0, 115.3), (70.0, 60.0), (5.0, 100.0)]));
+
+check("several polygons", image is
+    let shapes = Raster.SHAPES();
+
+    shapes.add([(20.5, 10.2), (150.1, 40.7), (90.0, 115.3)], 200ub, 40ub, 40ub);
+    shapes.add([(20.5, 10.2), (90.0, 115.3), (5.0, 100.0)], 40ub, 200ub, 40ub);
+    image.fill(shapes);
+si);
+
+check("marks", image is
+    image.stroke(3.0);
+    image.dot(80.0, 60.0, 38.5);
+    image.ring(60.0, 50.0, 45.0);
+    image.dot(110.0, 70.0, 4.0);
+si);
+
+check("circles", image is
+    image.stroke(4.0);
+    image.circle(70.0, 60.0, 50.0);
+    image.disc(100.0, 60.0, 30.0);
+    image.arc(60.0, 70.0, 35.0, 20.0, 200.0);
+si);
+
+check("stroked text", image is
+    image.text(5.0, 60.0, 30.0, "Clipped");
+    image.upward_text(140.0, 110.0, 20.0, "Upward", Anchor.LEFT);
+si);
+
+check("Fira Sans", image is
+    for i in 1::5 do
+        image.sans_text(-5.0, i * 24.0, 24, "Clipped to an area");
+        image.italic_text(80.0, i * 24.0, 24, "Clipped to an area");
+    od
+si);
+
+check("Fira Code", image is
+    for i in 1::5 do image.mono_text(-5.0, i * 24.0, 24, "xs |> map(f)") od
+si);
+
+check("clear", image => image.clear());
+check("clear with a color", image => image.clear(10ub, 20ub, 30ub));
+check("clear an area", image => image.clear(10ub, 20ub, 30ub, AREA(20, 20, 100, 60)));
+
+check("everything with a view", image is
+    image.view(0.0, 0.0, 80.0, 60.0);
+    image.fill([(5.0, 5.0), (75.0, 10.0), (40.0, 55.0)]);
+    image.line(0.0, 0.0, 80.0, 60.0);
+si);
+
+// An area inside another one: only what is in both can change.
+let nested = background();
+let outer = AREA(20, 20, 60, 60), inner = AREA(50, 10, 90, 40);
+
+nested.clip(outer, () is
+    nested.clip(inner, () => nested.clear());
+    nested.set_pixel(25, 70);
+si);
+
+let expected = background();
+
+expected.clear(255ub, 255ub, 255ub, AREA(50, 20, 30, 30));
+expected.set_pixel(25, 70);
+write_line("a clip in a clip: {changed(expected, nested)} pixels are wrong");
+
+// After an exception, everything can be drawn on again.
+let failed = background();
+
+try
+    failed.clip(inner, () is throw Ghul.InvalidOperationException("stop") si);
+catch e: Ghul.InvalidOperationException
+    failed.clear();
+yrt
+
+write_line("after an exception: {changed(IMAGE(WIDTH, HEIGHT), failed)} pixels are wrong");
+
+// A flood fill stops at the edge of the area.
+let flooded = IMAGE(WIDTH, HEIGHT);
+
+flooded.color(0ub, 0ub, 0ub);
+flooded.clip(inner, () is flooded.flood_fill(60, 20); flooded.flood_fill(5, 5) si);
+write_line("a flood fill: {changed(IMAGE(WIDTH, HEIGHT), flooded)} of {inner.width * inner.height} pixels");
+
+// A copy and the changes for a window aren't affected.
+let reader = object();
+let copied = IMAGE(WIDTH, HEIGHT);
+
+copied.take_changes(reader);
+copied.clip(inner, () => copied.clear(0ub, 0ub, 0ub));
+
+let areas = copied.take_changes(reader);
+
+write_line("the changes: from ({areas |> map(a => a.left) |> min()}, {areas |> map(a => a.top) |> min()}), {areas |> map(a => a.width * a.height) |> sum()} pixels");

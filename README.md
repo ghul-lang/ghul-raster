@@ -182,6 +182,17 @@ part of the image, give it an `AREA` too: `image.clear(0ub, 0ub, 0ub, AREA(10, 2
 100, 50))` paints 100 by 50 pixels, starting 10 from the left and 20 from the top.
 `set_pixel` with no color writes the current one.
 
+To draw on only a part of the image, call `clip` with an `AREA` and a function that
+draws. Whatever the function draws outside the area is cut off:
+
+```ghul
+image.clip(AREA(10, 20, 100, 50), () is
+    image.sans_text(0.0, 40.0, 24, "This is cut off at both ends")
+si)
+```
+
+If you call `clip` inside another `clip`, you can draw only on what is in both areas.
+
 `set_pixel` writes a pixel outright and `pixel` reads one back. `blend` lays
 part of the current color over what is already there. A program that draws its
 own shapes needs it to antialias them. A position outside the image is
