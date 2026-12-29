@@ -1,3 +1,3 @@
 34 34 0
-proportional text can't be 48 pixels high: use 16, 20, 24, 32 or 40
+text can't be 300 pixels high: use a height from 8 to 256
 <<image sans.png>>

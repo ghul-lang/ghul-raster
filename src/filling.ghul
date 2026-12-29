@@ -1,0 +1,224 @@
+namespace Raster is
+    use Collections.LIST
+    use Collections.VECTOR
+
+    // A point of an outline, in the font's units, with y going up. If it isn't
+    // on the curve, it pulls the curve towards itself.
+    struct _POINT(x: double public, y: double public, is_on: bool public);
+
+    // Fills outlines, and works out how much of each pixel they cover.
+    class _FILLING is
+        _width: int
+        _height: int
+        _stride: int
+
+        // For each pixel, how much more of it is covered than of the pixel to
+        // its left. A row has two more places than pixels, for lines that go
+        // past its end.
+        _changes: VECTOR[double]
+
+        init(width: int, height: int) is
+            _width = width
+            _height = height
+            _stride = width + 2
+            _changes = Ghul.Pipes.repeat(0.0D) |> VECTOR(_stride * height)
+        si
+
+        // How many straight lines a curve is drawn with.
+        STEPS: int static => 16
+
+        // Adds an outline. `place_x` and `place_y` convert a point to pixels,
+        // with y going down.
+        add(outline: LIST[LIST[_POINT]], place_x: (double) -> double, place_y: (double) -> double) is
+            for contour in outline do
+                if contour.count > 1 then
+                    _contour(contour, place_x, place_y)
+                fi
+            od
+        si
+
+        _contour(contour: LIST[_POINT], place_x: (double) -> double, place_y: (double) -> double) is
+            let points = LIST[_POINT]()
+            let start mut = -1
+
+            // Between two points that aren't on the curve, there is a point
+            // halfway that is.
+            for i in 0..contour.count do
+                let point = contour[i]
+                let next = contour[(i + 1) % contour.count]
+
+                if point.is_on /\ start < 0 then
+                    start = points.count
+                fi
+
+                points.add(_POINT(place_x(point.x), place_y(point.y), point.is_on))
+
+                if !point.is_on /\ !next.is_on then
+                    if start < 0 then
+                        start = points.count
+                    fi
+
+                    points.add(_POINT(place_x((point.x + next.x) / 2.0D), place_y((point.y + next.y) / 2.0D), true))
+                fi
+            od
+
+            let from mut = points[start]
+            let i mut = 1
+
+            while i <= points.count do
+                let point = points[(start + i) % points.count]
+
+                if point.is_on then
+                    _line(from.x, from.y, point.x, point.y)
+                    from = point
+                    i = i + 1
+                else
+                    let to = points[(start + i + 1) % points.count]
+
+                    _curve(from, point, to)
+                    from = to
+                    i = i + 2
+                fi
+            od
+        si
+
+        _curve(a: _POINT, b: _POINT, c: _POINT) is
+            let from_x mut = a.x
+            let from_y mut = a.y
+
+            for step in 1::STEPS do
+                let t = cast double(step) / cast double(STEPS)
+                let s = 1.0D - t
+                let to_x = s * s * a.x + 2.0D * s * t * b.x + t * t * c.x
+                let to_y = s * s * a.y + 2.0D * s * t * b.y + t * t * c.y
+
+                _line(from_x, from_y, to_x, to_y)
+                from_x = to_x
+                from_y = to_y
+            od
+        si
+
+        // Adds a line. In each row that it crosses, it covers part of the
+        // height of the pixels to its right.
+        _line(ax: double, ay: double, bx: double, by: double) is
+            if ay == by then
+                return
+            fi
+
+            let is_down = ay < by
+            let direction = if is_down then 1.0D else -1.0D fi
+            let top_x = if is_down then ax else bx fi
+            let top = if is_down then ay else by fi
+            let bottom_x = if is_down then bx else ax fi
+            let bottom = if is_down then by else ay fi
+            let slope = (bottom_x - top_x) / (bottom - top)
+
+            let first = cast int(Ghul.Math.floor(top))
+            let last = cast int(Ghul.Math.ceiling(bottom))
+
+            for y in (if first < 0 then 0 else first fi)..(if last > _height then _height else last fi) do
+                let row_top = cast double(y)
+                let from = if row_top > top then row_top else top fi
+                let to = if row_top + 1.0D < bottom then row_top + 1.0D else bottom fi
+
+                _in_row(y, top_x + (from - top) * slope, top_x + (to - top) * slope, (to - from) * direction)
+            od
+        si
+
+        // Adds the part of a line that is in one row, and splits it where it
+        // goes from one pixel to the next.
+        _in_row(y: int, x0: double, x1: double, amount: double) is
+            let left = _within(if x0 < x1 then x0 else x1 fi)
+            let right = _within(if x0 < x1 then x1 else x0 fi)
+            let at mut = left
+
+            for x in cast int(Ghul.Math.floor(left))::cast int(Ghul.Math.floor(right)) do
+                let edge = cast double(x + 1)
+                let end = if right < edge then right else edge fi
+                let share = if right > left then amount * (end - at) / (right - left) else amount fi
+                let covered = edge - (at + end) / 2.0D
+
+                _add(y, x, share * covered)
+                _add(y, x + 1, share * (1.0D - covered))
+                at = end
+            od
+        si
+
+        _within(x: double) -> double =>
+            if x < 0.0D then
+                0.0D
+            elif x > cast double(_width) then
+                cast double(_width)
+            else
+                x
+            fi
+
+        _add(y: int, x: int, value: double) is
+            _changes[y * _stride + x] = _changes[y * _stride + x] + value
+        si
+
+        // The part of the drawing in some of the columns, without the empty
+        // pixels around it. Each column is `left` further right in the
+        // picture than it is here.
+        picture(first: int, count: int, left: int) -> _PICTURE is
+            let levels = Ghul.Pipes.repeat(0ub) |> VECTOR(count * _height)
+            let min_x mut = count
+            let max_x mut = -1
+            let min_y mut = _height
+            let max_y mut = -1
+
+            for y in 0.._height do
+                let covered mut = 0.0D
+
+                for x in 0..first do
+                    covered = covered + _changes[y * _stride + x]
+                od
+
+                for x in 0..count do
+                    covered = covered + _changes[y * _stride + first + x]
+
+                    let part = if covered < 0.0D then -covered else covered fi
+                    let level = cast int(Ghul.Math.floor((if part > 1.0D then 1.0D else part fi) * 15.0D + 0.5D))
+
+                    if level > 0 then
+                        levels[y * count + x] = cast ubyte(level)
+
+                        if x < min_x then min_x = x fi
+                        if x > max_x then max_x = x fi
+                        if y < min_y then min_y = y fi
+                        max_y = y
+                    fi
+                od
+            od
+
+            if max_x < 0 then
+                return _PICTURE(0, 0, 0, 0, Ghul.Pipes.repeat(0ub) |> VECTOR(0))
+            fi
+
+            let width = max_x + 1 - min_x
+            let height = max_y + 1 - min_y
+            let result = Ghul.Pipes.repeat(0ub) |> VECTOR(width * height)
+
+            for y in 0..height do
+                for x in 0..width do
+                    result[y * width + x] = levels[(min_y + y) * count + min_x + x]
+                od
+            od
+
+            return _PICTURE(left + min_x, min_y, width, height, result)
+        si
+    si
+
+    // A character drawn at one size.
+    class _PICTURE(
+        // How many pixels to the right of the character's place it starts. It
+        // is less than 0 if it starts before it.
+        left: int public,
+        // How many pixels below the top of the line it starts.
+        top: int public,
+        width: int public,
+        height: int public,
+        // How much of each pixel is covered, from 0 to 15.
+        levels: VECTOR[ubyte] public
+    ) is si
+si

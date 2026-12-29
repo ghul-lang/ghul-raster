@@ -69,13 +69,13 @@ namespace Raster.Tests is
 
         @Test()
         Every_height_has_printable_ASCII_and_the_ligatures() is
-            for height in [16, 20, 24, 32, 48] do
-                let font = MONO_FONT.of_height(height)
+            for height in [8, 16, 20, 24, 32, 48, 96] do
+                let font = MONO_FONT.regular(height)
 
                 assert font.height == height /\ font.width * 2 == height
 
                 for code in 32::126 do
-                    assert font.cell(cast char(code)) != MONO_FONT.MISSING
+                    assert font.cell(cast char(code)) != OUTLINES.MISSING
                         else "no cell for character {code} at {height}"
                 od
 
@@ -90,7 +90,7 @@ namespace Raster.Tests is
 
         @Test()
         The_longest_ligature_is_drawn() is
-            let font = MONO_FONT.of_height(16)
+            let font = MONO_FONT.regular(16)
             let cells = font.cells(">>>", Ligatures.USUAL)
 
             assert cells[1] == cells[0] + 1 /\ cells[2] == cells[0] + 2
@@ -99,7 +99,7 @@ namespace Raster.Tests is
 
         @Test()
         A_ligature_that_changes_the_look_is_only_in_all() is
-            let font = MONO_FONT.of_height(16)
+            let font = MONO_FONT.regular(16)
 
             assert font.cells("=~", Ligatures.USUAL) =~ font.cells("=~", Ligatures.OFF)
             assert !(font.cells("=~", Ligatures.ALL) =~ font.cells("=~", Ligatures.OFF))

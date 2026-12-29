@@ -1,0 +1,54 @@
+use default
+use Raster.Anchor
+use Raster.IMAGE
+use Raster.Ligatures
+use Raster.Weight
+
+// A number for the pictures of the printable ASCII characters at each size,
+// and of the ligatures. A number changes if any pixel does.
+hash_of(image: IMAGE) -> int is
+    let result mut = 17
+
+    for y in 0..image.height do
+        for x in 0..image.width do
+            result = result * 31 + int(image.pixel(x, y).red)
+        od
+    od
+
+    result
+si
+
+picture_of(height: int, draw: (IMAGE, double, double, string) -> void) -> IMAGE is
+    let image = IMAGE(height * 40, height * 10)
+
+    image.clear(255ub, 255ub, 255ub)
+    image.color(0ub, 0ub, 0ub)
+
+    // Far enough apart that no character is over another.
+    for code in 32::126 do
+        draw(image, double(((code - 32) % 20 * 2 + 1) * height), double(((code - 32) / 20 * 2 + 1) * height), "{char(code)}")
+    od
+
+    image
+si
+
+for height in [16, 20, 24, 32, 40] do
+    for (name, weight) in [("regular", Weight.REGULAR), ("medium", Weight.MEDIUM)] do
+        let image = picture_of(height, (image: IMAGE, x: double, y: double, letters: string) => image.sans_text(x, y, height, letters, Anchor.LEFT, weight))
+
+        write_line("sans {name} {height}: {hash_of(image)}")
+    od
+od
+
+let ligatures = "||> >>> ... ..< /// |> => -> <- ~> == != >= <= <> << >> :: .. ?? ?. ++ -- ** // /* */ =~ !~ /\\ \\/"
+
+for height in [16, 20, 24, 32, 40, 48] do
+    let image = picture_of(height, (image: IMAGE, x: double, y: double, letters: string) => image.mono_text(x, y, height, letters))
+    let joined = IMAGE(height * 50, height * 2)
+
+    joined.clear(255ub, 255ub, 255ub)
+    joined.color(0ub, 0ub, 0ub)
+    joined.mono_text(0.0, double(height), height, ligatures, Anchor.LEFT, Ligatures.ALL)
+
+    write_line("mono {height}: {hash_of(image)}, ligatures {hash_of(joined)}")
+od

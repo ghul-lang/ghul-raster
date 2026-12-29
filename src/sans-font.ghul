@@ -1,152 +1,165 @@
 namespace Raster is
     use Ghul.ArgumentException
-    use Ghul.Exception
     use Collections.LIST
+    use Collections.VECTOR
 
-    /// How thick the letters are that `sans_text` draws.
+    /// How thick the letters are that `sans_text` and `mono_text` draw.
     enum Weight is
         /// The usual thickness.
         REGULAR,
-        /// Slightly thicker, such as for a button or a heading.
-        MEDIUM
+        /// Slightly thicker, such as for a button.
+        MEDIUM,
+        /// Thick, such as for a heading, or for a word that stands out.
+        BOLD
     si
 
-    // A character's picture, and where it goes.
-    class _GLYPH(
-        // How many pixels the next character is to the right.
-        advance: int public,
-        // How many pixels to the right of the character's place its picture
-        // starts. It is less than 0 if the picture starts before it.
-        left: int public,
-        // How many bytes a row of the picture has. Each has two pixels.
-        pairs: int public,
-        // Where its rows are in the file.
-        start: int public
-    ) is si
+    // One weight of a face, and the sizes of it that have been used.
+    class _SIZES[T](outlines: OUTLINES public) is
+        _fonts: LIST[(int, T)]
 
-    // A proportional face drawn ahead of time at one size. The file's format
-    // is described in build/make-sans-font/main.ghul.
+        init(..) is
+            _fonts = LIST[(int, T)]()
+        si
+
+        // The font whose lines are `height` pixels apart. It is made the first
+        // time something is drawn with it.
+        of(height: int, make: (OUTLINES, int) -> T) -> T is
+            // The list is replaced rather than added to, so a thread that is
+            // reading it sees a whole one.
+            let fonts = LIST[(int, T)]()
+
+            for (size, font) in _fonts do
+                if size == height then
+                    return font
+                fi
+
+                fonts.add((size, font))
+            od
+
+            if height < 8 \/ height > 256 then
+                throw ArgumentException("text can't be {height} pixels high: use a height from 8 to 256")
+            fi
+
+            let font = make(outlines, height)
+
+            fonts.add((height, font))
+            _fonts = fonts
+
+            return font
+        si
+    si
+
+    // A proportional face at one size. A character is drawn from its outline
+    // the first time that it is used.
     //
-    // The faces are made from Fira Sans, and are under the license in
-    // fonts/fira-sans-OFL.txt.
+    // The faces are made from Fira Sans and Fira Code, and are under the
+    // licenses in fonts/fira-sans-OFL.txt and fonts/fira-code-OFL.txt.
     class SANS_FONT is
-        MAGIC: string static => "ghul sans 1\n"
+        // How many pixels to leave around a character while it is drawn, for
+        // the parts that go over its edges.
+        MARGIN: int static => 16
 
-        _bytes: ARRAY[ubyte]
-        _first: int
+        _outlines: OUTLINES
+        _pictures: VECTOR[_PICTURE?]
+        _scale: double
 
-        // The last one is the box for a character that the font doesn't have.
-        _glyphs: LIST[_GLYPH]
-
-        // The rows in each picture.
+        // How far apart lines are.
         height: int
 
         // The rows above the baseline.
         baseline: int
 
-        weight: Weight
-
-        init(bytes: ARRAY[ubyte], weight: Weight) is
-            for i in 0..MAGIC.length do
-                if bytes[i] != cast ubyte(MAGIC[i]) then
-                    throw Exception("the font data is not in a known format")
-                fi
-            od
-
-            self.weight = weight
-            _bytes = bytes
-            _glyphs = LIST[_GLYPH]()
-
-            let number = (index: int) => (
-                let at = MAGIC.length + index * 4
-
-                cast int(bytes[at]) |
-                (cast int(bytes[at + 1]) << 8) |
-                (cast int(bytes[at + 2]) << 16) |
-                (cast int(bytes[at + 3]) << 24)
-            )
-
-            height = number(0)
-            baseline = number(1)
-            _first = number(2)
-
-            let count = number(3) + 1
-            let places = MAGIC.length + 20
-            let start mut = places + count * 3 + number(4)
-
-            for i in 0..count do
-                let at = places + i * 3
-                let pairs = (cast int(bytes[at + 2]) + 1) / 2
-
-                _glyphs.add(_GLYPH(cast int(bytes[at]), cast int(bytes[at + 1]) - 64, pairs, start))
-                start = start + pairs * height
-            od
+        init(outlines: OUTLINES, height: int) is
+            self.height = height
+            _outlines = outlines
+            _pictures = Ghul.Pipes.repeat[_PICTURE?](null) |> VECTOR(outlines.count)
+            _scale = cast double(height) / cast double(outlines.ascent + outlines.descent)
+            baseline = _round(cast double(outlines.ascent) * _scale)
         si
 
-        // The face with lines `height` pixels apart. Each is read the first
-        // time something is drawn with it.
-        of(height: int, weight: Weight) -> SANS_FONT static is
-            // The list is replaced rather than added to, so a thread that is
-            // reading it sees a whole one.
-            let fonts = LIST[SANS_FONT]()
+        _round(value: double) -> int static => cast int(Ghul.Math.floor(value + 0.5D))
 
-            if let read = _fonts then
-                for font in read do
-                    if font.height == height /\ font.weight == weight then
-                        return font
-                    fi
+        // Each weight is read the first time that it is used. A native or wasm
+        // program only has the ones that it refers to.
+        _regular: _SIZES[SANS_FONT]? static
+        _medium: _SIZES[SANS_FONT]? static
+        _bold: _SIZES[SANS_FONT]? static
+        _italic: _SIZES[SANS_FONT]? static
 
-                    fonts.add(font)
-                od
-            fi
+        regular(height: int) -> SANS_FONT static is
+            let sizes = _regular ?? _SIZES[SANS_FONT](OUTLINES(SANS_FONT_DATA.REGULAR))
 
-            let data = Text.from_base64(_data(height, weight))!
-            let font = SANS_FONT(INFLATE.decompress(data, 0, data.count), weight)
+            _regular = sizes
 
-            fonts.add(font)
-            _fonts = fonts
-
-            return font
+            return sizes.of(height, (outlines, height) => SANS_FONT(outlines, height))
         si
 
-        _fonts: LIST[SANS_FONT]? static
+        _medium_of(height: int) -> SANS_FONT static is
+            let sizes = _medium ?? _SIZES[SANS_FONT](OUTLINES(SANS_FONT_DATA.MEDIUM))
 
-        _data(height: int, weight: Weight) -> string static is
-            let is_regular = weight == Weight.REGULAR
+            _medium = sizes
 
-            case height
-            when 16 then if is_regular then SANS_FONT_DATA.REGULAR_16 else SANS_FONT_DATA.MEDIUM_16 fi
-            when 20 then if is_regular then SANS_FONT_DATA.REGULAR_20 else SANS_FONT_DATA.MEDIUM_20 fi
-            when 24 then if is_regular then SANS_FONT_DATA.REGULAR_24 else SANS_FONT_DATA.MEDIUM_24 fi
-            when 32 then if is_regular then SANS_FONT_DATA.REGULAR_32 else SANS_FONT_DATA.MEDIUM_32 fi
-            when 40 then if is_regular then SANS_FONT_DATA.REGULAR_40 else SANS_FONT_DATA.MEDIUM_40 fi
-            else throw ArgumentException("proportional text can't be {height} pixels high: use 16, 20, 24, 32 or 40")
+            return sizes.of(height, (outlines, height) => SANS_FONT(outlines, height))
+        si
+
+        _bold_of(height: int) -> SANS_FONT static is
+            let sizes = _bold ?? _SIZES[SANS_FONT](OUTLINES(SANS_FONT_DATA.BOLD))
+
+            _bold = sizes
+
+            return sizes.of(height, (outlines, height) => SANS_FONT(outlines, height))
+        si
+
+        italic(height: int) -> SANS_FONT static is
+            let sizes = _italic ?? _SIZES[SANS_FONT](OUTLINES(SANS_FONT_DATA.ITALIC))
+
+            _italic = sizes
+
+            return sizes.of(height, (outlines, height) => SANS_FONT(outlines, height))
+        si
+
+        of(height: int, weight: Weight) -> SANS_FONT static =>
+            case weight
+            when Weight.MEDIUM then _medium_of(height)
+            when Weight.BOLD then _bold_of(height)
+            else regular(height)
             esac
-        si
 
-        glyph(letter: char) -> _GLYPH is
-            let index = cast int(letter) - _first
+        glyph(letter: char) -> int => _outlines.glyph(letter)
 
-            if index >= 0 /\ index < _glyphs.count - 1 then
-                return _glyphs[index]
-            fi
-
-            return _glyphs[_glyphs.count - 1]
-        si
+        // How many pixels it is from a glyph to the next.
+        advance(glyph: int) -> int => _round(cast double(_outlines.advance(glyph)) * _scale)
 
         width_of(letters: string) -> int is
             let result mut = 0
 
             for letter in letters do
-                result = result + glyph(letter).advance
+                result = result + advance(glyph(letter))
             od
 
             return result
         si
 
-        // How much of two pixels of a picture is covered, each from 0 to 15,
-        // with the left one in the high four bits.
-        pair(glyph: _GLYPH, x: int, y: int) -> int =>
-            cast int(_bytes[glyph.start + y * glyph.pairs + x])
+        picture(glyph: int) -> _PICTURE is
+            if let picture = _pictures[glyph] then
+                return picture
+            fi
+
+            let margin = if height > MARGIN * 3 then height / 3 else MARGIN fi
+            let width = advance(glyph) + margin * 2
+            let filling = _FILLING(width, height)
+
+            filling.add(
+                _outlines.outline(glyph),
+                x => x * _scale + cast double(margin),
+                y => cast double(baseline) - y * _scale
+            )
+
+            let result = filling.picture(0, width, -margin)
+
+            _pictures[glyph] = result
+
+            return result
+        si
     si
 si

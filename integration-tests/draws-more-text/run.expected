@@ -1,0 +1,4 @@
+monospaced text can't be Weight.MEDIUM: use Weight.REGULAR or Weight.BOLD
+text can't be 6 pixels high: use a height from 8 to 256
+text can't be 258 pixels high: use a height from 8 to 256
+<<image more.png>>

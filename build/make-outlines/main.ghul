@@ -1,0 +1,305 @@
+// Copies the outlines of the characters that `Raster.OUTLINES` draws from TrueType fonts.
+//
+//   make-outlines sans <font.ttf> <monospaced font.ttf> <outlines>
+//   make-outlines mono <font.ttf> <outlines>
+//
+// `sans` takes a character that the first font doesn't have from the second, scaled so that lines are the same height.
+// `mono` adds the ligatures.
+//
+// A number in the file has one byte for each seven bits, with the lowest first. The top bit is set in every byte but the
+// last. A signed number is doubled, and then a negative one is changed to 1 less than its opposite. The parts of the file
+// are in this order:
+//
+// - `ghul outlines 1` and a line feed
+// - how many bytes the notice has, and the notice, which is the copyright and the license, in UTF-8
+// - the ascent and the descent, in the font's units, which are how far a line goes above and below the baseline
+// - how many groups of characters there are, and three numbers for each: the first character, how many there are, and the
+//   glyph of the first. A group's other characters have the glyphs after it
+// - how many ligatures there are, the longest first. For each: 1 if it is usual or 2 if not, how many characters it has,
+//   the characters, and the glyph of the first. The others have the glyphs after it
+// - how many glyphs there are, and two numbers for each: how far it is to the next character, and how many bytes its
+//   outline has
+// - the outlines
+//
+// An outline starts with how many closed lines it has, plus 1, and then has how many points are in each line, and then the
+// points. A point is two signed numbers: how far right and how far up it is from the point before. The first of them is
+// doubled again, and 1 is added if the point is on the curve. If an outline starts with 0, it is made of others: the next
+// number is how many, and for each there is the glyph and how far right and up to move it.
+//
+// Glyph 0 is the box that is drawn for a character that the font doesn't have.
+use default
+use Fonts.Point
+use Fonts.TRUE_TYPE
+use Outline = LIST[LIST[Point]]
+
+MAGIC: string => "ghul outlines 1\n"
+
+// ASCII, Latin-1, Latin Extended-A, punctuation, arrows, mathematics, and the shapes that are common in text.
+CHARACTERS: (int, int)[] => [
+    (0x20, 0x7E), (0xA0, 0x17E), (0x2010, 0x2015), (0x2018, 0x201A), (0x201C, 0x201E), (0x2020, 0x2022),
+    (0x2026, 0x2026), (0x2030, 0x2030), (0x2039, 0x203A), (0x20AC, 0x20AC), (0x2122, 0x2122), (0x2190, 0x2195),
+    (0x2202, 0x2202), (0x220F, 0x220F), (0x2211, 0x2212), (0x221A, 0x221A), (0x221E, 0x221E), (0x222B, 0x222B),
+    (0x2248, 0x2248), (0x2260, 0x2260), (0x2264, 0x2265), (0x25A0, 0x25A1), (0x25AA, 0x25AA), (0x25B6, 0x25B6),
+    (0x25CB, 0x25CB), (0x25CF, 0x25CF), (0x2610, 0x2612), (0x2713, 0x2714)
+]
+
+// Lines and blocks, which only a monospaced font can join.
+BOXES: (int, int) => (0x2500, 0x259F)
+
+// Characters that are drawn as others: the two hyphens, and the heavy check mark.
+SAME: (character: int, other: int)[] => [(0x2010, 0x2D), (0x2011, 0x2D), (0x2714, 0x2713)]
+
+// The ligatures: the characters, and the names of the glyphs that draw them. Each glyph is one cell wide. The last one
+// usually draws over the cells before it, whose glyphs are empty.
+LIGATURES: string[] => [
+    "||> bar.spacer bar.spacer bar_bar_greater.liga",
+    ">>> greater.spacer greater.spacer greater_greater_greater.liga",
+    "... period.spacer period.spacer period_period_period.liga",
+    "..< period.spacer period.spacer period_period_less.liga",
+    "/// slash.spacer slash.spacer slash_slash_slash.liga",
+    "|> bar.spacer bar_greater.liga",
+    "=> equal_start.seq greater_equal_end.seq",
+    "-> hyphen_start.seq greater_hyphen_end.seq",
+    "<- less_hyphen_start.seq hyphen_end.seq",
+    "~> asciitilde.spacer asciitilde_greater.liga",
+    "== equal.spacer equal_equal.liga",
+    "!= exclam.spacer exclam_equal.liga",
+    ">= greater.spacer greater_equal.liga",
+    "<= less.spacer less_equal.liga",
+    "<> less.spacer less_greater.liga",
+    "<< less.spacer less_less.liga",
+    ">> greater.spacer greater_greater.liga",
+    ":: colon.spacer colon_colon.liga",
+    ".. period.spacer period_period.liga",
+    "?? question.spacer question_question.liga",
+    "?. question.spacer question_period.liga",
+    "++ plus.spacer plus_plus.liga",
+    "-- hyphen.spacer hyphen_hyphen.liga",
+    "** asterisk.spacer asterisk_asterisk.liga",
+    "// slash.spacer slash_slash.liga",
+    "/* slash.spacer slash_asterisk.liga",
+    "*/ asterisk.spacer asterisk_slash.liga",
+    "=~ equal.spacer equal_asciitilde.ss07",
+    "!~ exclam.spacer exclam_asciitilde.ss07",
+    "/\\ slash.spacer slash_backslash.liga",
+    "\\/ backslash.spacer backslash_slash.liga"
+]
+
+UNUSUAL: string[] => ["=~", "!~", "/\\", "\\/"]
+
+put(to: LIST[ubyte], value: int) is
+    let rest mut = value
+
+    while rest > 127 do
+        to.add(ubyte((rest & 127) | 128))
+        rest = rest >> 7
+    od
+
+    to.add(ubyte(rest))
+si
+
+signed(value: int) -> int => if value < 0 then -value * 2 - 1 else value * 2 fi
+
+round(value: double) -> int => int(floor(value + 0.5))
+
+/// Collects glyphs, and gives them numbers.
+class GLYPHS(font: TRUE_TYPE) is
+    advances: LIST[int]
+    outlines: LIST[LIST[ubyte]]
+
+    // The numbers here of the font's glyphs.
+    _added: MAP[int, int]
+
+    // The parts that the outlines use, which get their numbers at the end.
+    _parts: LIST[(outline: int, parts: LIST[(glyph: int, dx: int, dy: int)])]
+
+    init(..) is
+        advances = LIST[int]()
+        outlines = LIST[LIST[ubyte]]()
+        _added = MAP[int, int]()
+        _parts = LIST[(outline: int, parts: LIST[(glyph: int, dx: int, dy: int)])]()
+    si
+
+    /// Adds an outline, and returns its number.
+    add(outline: Outline, advance: int) -> int is
+        let bytes = LIST[ubyte]()
+        let x mut = 0, y mut = 0
+
+        put(bytes, outline.count + 1)
+        for contour in outline do put(bytes, contour.count) od
+
+        for contour in outline do
+            for point in contour do
+                let to_x = round(point.x), to_y = round(point.y)
+
+                put(bytes, signed(to_x - x) * 2 + (if point.is_on then 1 else 0 fi))
+                put(bytes, signed(to_y - y))
+                x = to_x
+                y = to_y
+            od
+        od
+
+        advances.add(advance)
+        outlines.add(bytes)
+        return outlines.count - 1
+    si
+
+    /// Adds one of the font's glyphs, and returns its number. It has a new number even if it was added before.
+    add(glyph: int) -> int is
+        let parts = if _added.contains_key(glyph) then [(glyph, 0, 0)] |> LIST() else font.parts(glyph) fi
+
+        if parts? /\ parts.count > 0 then
+            advances.add(font.advance(glyph))
+            outlines.add(LIST[ubyte]())
+            _parts.add((outlines.count - 1, parts))
+        else
+            add(font.outline(glyph), font.advance(glyph))
+        fi
+
+        if !_added.contains_key(glyph) then _added[glyph] = outlines.count - 1 fi
+        return outlines.count - 1
+    si
+
+    /// Writes the outlines that are made of others.
+    finish() is
+        let i mut = 0
+
+        while i < _parts.count do
+            let (outline, parts) = _parts[i]
+            let bytes = outlines[outline]
+
+            put(bytes, 0)
+            put(bytes, parts.count)
+
+            for (glyph, dx, dy) in parts do
+                put(bytes, if _added.contains_key(glyph) then _added[glyph] else add(glyph) fi)
+                put(bytes, signed(dx))
+                put(bytes, signed(dy))
+            od
+
+            i = i + 1
+        od
+    si
+si
+
+rectangle(left: double, bottom: double, right: double, top: double) -> LIST[Point] =>
+    [Point(left, top, true), Point(right, top, true), Point(right, bottom, true), Point(left, bottom, true)] |> LIST()
+
+box(left: double, right: double, top: double, thickness: double) -> Outline => Outline([
+    rectangle(left, 0.0, right, top),
+    rectangle(left + thickness, thickness, right - thickness, top - thickness) |> reverse() |> LIST()
+])
+
+make(font: TRUE_TYPE, other: TRUE_TYPE?, name: string) -> ARRAY[ubyte] is
+    let glyphs = GLYPHS(font)
+    let groups = LIST[(first: int, count: int, glyph: int)]()
+    let ranges = if other? then CHARACTERS else [CHARACTERS, [BOXES]] |> flat_map(r => r) |> LIST() fi
+    let numbers = MAP[int, int]()
+
+    if other? then
+        glyphs.add(box(80.0, 520.0, 690.0, 60.0), 600)
+    else
+        glyphs.add(box(140.0, 1060.0, 1380.0, 100.0), font.advance(font.glyph(int('0'))!))
+    fi
+
+    let add = (character: int) -> int? is
+        for (same, to) in SAME do
+            if same == character then return numbers[to] fi
+        od
+
+        if let glyph = font.glyph(character) then return glyphs.add(glyph) fi
+
+        if other? then
+            if let glyph = other.glyph(character) then
+                let scale = double(font.ascent - font.descent) / double(other.ascent - other.descent)
+                let outline = Outline([[Point(p.x * scale, p.y * scale, p.is_on) for p in line] |> LIST() for line in other.outline(glyph)])
+
+                return glyphs.add(outline, round(double(other.advance(glyph)) * scale))
+            fi
+        fi
+
+        write_line("{name} doesn't have U+{character:X4}")
+        return null
+    si
+
+    for (first, last) in ranges do
+        for character in first::last do
+            if let number = add(character) then
+                numbers[character] = number
+
+                let before = if groups.count > 0 then groups[groups.count - 1] else (first = -1, count = 0, glyph = 0) fi
+
+                if before.first + before.count == character /\ before.glyph + before.count == number then
+                    groups[groups.count - 1] = (before.first, before.count + 1, before.glyph)
+                else
+                    groups.add((character, 1, number))
+                fi
+            fi
+        od
+    od
+
+    let ligatures = LIST[(letters: string, glyph: int)]()
+
+    if !other? then
+        for line in LIGATURES do
+            let words = line.split(' ')
+
+            ligatures.add((words[0], glyphs.outlines.count))
+            for word in words |> skip(1) do glyphs.add(font.glyph(word)) od
+        od
+    fi
+
+    glyphs.finish()
+
+    let copyright = if other? then "{font.copyright}\n{other.copyright}" else font.copyright fi
+    let from = if other? then "{name}, {font.version}, and Fira Code, {other.version}" else "{name}, {font.version}" fi
+    let notice = Text.Encoding.utf8.get_bytes("{copyright}\nMade from {from}, and changed.\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\n")
+    let result = Text.Encoding.ascii.get_bytes(MAGIC) |> LIST()
+
+    put(result, notice.count)
+    result.add_range(notice)
+    put(result, font.ascent)
+    put(result, -font.descent)
+    put(result, groups.count)
+
+    for (first, count, glyph) in groups do
+        for value in [first, count, glyph] do put(result, value) od
+    od
+
+    put(result, ligatures.count)
+
+    for (letters, glyph) in ligatures do
+        put(result, if UNUSUAL |> any(u => u =~ letters) then 2 else 1 fi)
+        put(result, letters.length)
+        for letter in letters do put(result, int(letter)) od
+        put(result, glyph)
+    od
+
+    put(result, glyphs.outlines.count)
+
+    for (advance, outline) in zip(glyphs.advances, glyphs.outlines) do
+        put(result, advance)
+        put(result, outline.count)
+    od
+
+    for outline in glyphs.outlines do result.add_range(outline) od
+
+    write_line("{name}: {glyphs.outlines.count} glyphs, {result.count} bytes")
+    result |> ARRAY()
+si
+
+read(path: string) -> TRUE_TYPE => TRUE_TYPE(IO.File.read_all_bytes(path))
+
+entry(arguments: string[]) -> int is
+    case arguments
+    when ["sans", source, other, target] then
+        IO.File.write_all_bytes(target, make(read(source), read(other), "Fira Sans"))
+        0
+    when ["mono", source, target] then
+        IO.File.write_all_bytes(target, make(read(source), null, "Fira Code"))
+        0
+    else
+        write_line("usage: make-outlines sans <font.ttf> <monospaced font.ttf> <outlines>, or mono <font.ttf> <outlines>")
+        1
+    esac
+si

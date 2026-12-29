@@ -1,4 +1,5 @@
-// Reads the outlines in a TrueType font. This only supports the parts of the format that Fira Sans uses.
+// Reads the outlines in a TrueType font. This only supports the parts of the format that Fira Sans and
+// Fira Code use.
 namespace Fonts is
     use default
 
@@ -12,11 +13,13 @@ namespace Fonts is
         _bytes: ubyte[]
         _tables: MAP[string, int]
         _glyphs: MAP[int, int]
+        _names: MAP[string, int]
 
         init(bytes: ubyte[]) is
             _bytes = bytes
             _tables = MAP[string, int]()
             _glyphs = MAP[int, int]()
+            _names = MAP[string, int]()
 
             for i in 0.._word(4) do
                 let entry = 12 + i * 16
@@ -24,6 +27,7 @@ namespace Fonts is
             od
 
             _read_characters()
+            _read_names()
         si
 
         units_per_em: int => _word(_tables["head"] + 18)
@@ -39,6 +43,9 @@ namespace Fonts is
 
         /// Returns the number of the glyph for a character, or null if the font doesn't have one.
         glyph(character: int) -> int? => if _glyphs.contains_key(character) then _glyphs[character] else null fi
+
+        /// Returns the number of the glyph with a name.
+        glyph(name: string) -> int => _names[name]
 
         /// Returns the outline of a glyph, in the font's units, with y going up.
         outline(glyph: int) -> Outline is
@@ -60,6 +67,35 @@ namespace Fonts is
             fi
 
             result
+        si
+
+        /// Returns the glyphs that a glyph is made of, and how far each is moved, or null if it isn't made of others, or if
+        /// one of them is scaled.
+        parts(glyph: int) -> LIST[(glyph: int, dx: int, dy: int)]? is
+            let offset = (g: int) => if _short(_tables["head"] + 50) == 1 then _long(_tables["loca"] + g * 4) else _word(_tables["loca"] + g * 2) * 2 fi
+            let start = _tables["glyf"] + offset(glyph)
+
+            if offset(glyph) == offset(glyph + 1) \/ _short(start) >= 0 then return null fi
+
+            let result = LIST[(glyph: int, dx: int, dy: int)]()
+            let at mut = start + 10
+
+            do
+                let flags = _word(at)
+                let is_wide = flags & 1 != 0
+
+                if flags & 2 == 0 \/ flags & 0xC8 != 0 then return null fi
+
+                result.add((
+                    _word(at + 2),
+                    if is_wide then _short(at + 4) else _signed(at + 4) fi,
+                    if is_wide then _short(at + 6) else _signed(at + 5) fi
+                ))
+
+                if flags & 0x20 == 0 then return result fi
+
+                at = at + (if is_wide then 8 else 6 fi)
+            od
         si
 
         _simple(result: Outline, start: int, contours: int) is
@@ -176,6 +212,28 @@ namespace Fonts is
 
                     if glyph != 0 then _glyphs[character] = (glyph + delta) & 0xFFFF fi
                 od
+            od
+        si
+
+        // Reads the names of glyphs that aren't in the standard list of 258. They come after the indexes.
+        _read_names() is
+            let table = _tables["post"] + 32
+
+            if _long(_tables["post"]) != 0x2_0000 then return fi
+
+            let count = _word(table)
+            let own = LIST[string]()
+            let at mut = table + 2 + count * 2
+            let indexes = [_word(table + 2 + i * 2) - 258 for i in 0..count]
+
+            for _ in 0::(indexes |> max() ?? -1) do
+                let length = int(_bytes[at])
+                own.add(_text(at + 1, length))
+                at = at + 1 + length
+            od
+
+            for (glyph, place) in indexes |> index() do
+                if place >= 0 then _names[own[place]] = glyph fi
             od
         si
 
