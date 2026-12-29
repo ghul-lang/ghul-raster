@@ -305,8 +305,8 @@ image.mono_text(10.0, 40.0, 24, "xs |> map(x => x * 2)")
 ```
 
 The position is the left end of the baseline. The number after it is the height
-of a character's cell in pixels, which can be any even number from 8 to 256. For
-any other height, `mono_text` throws `Ghul.ArgumentException`. A cell is half as wide
+of a character's cell, in pixels. It can be any even number from 8 to 256. For any
+other height, `mono_text` throws `Ghul.ArgumentException`. A cell is half as wide
 as it is high, so `mono_text_width` returns half the height for each character.
 Draw lines of text one height apart. A quarter of the cell is below the baseline.
 
@@ -449,8 +449,8 @@ another font or weight does. In a WebAssembly or native program:
 - `italic_text` adds the italic
 
 `build/embed-fonts.sh --make` downloads the fonts, copies the outlines into the
-`.outlines` files, and compresses those into the source files. Their format is
-described in `build/make-outlines/main.ghul`.
+`.outlines` files, and compresses those into the source files.
+`build/make-outlines/main.ghul` describes the format of the `.outlines` files.
 
 ## Tests
 
