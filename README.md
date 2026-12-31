@@ -194,8 +194,8 @@ si)
 If you call `clip` inside another `clip`, you can draw only on what is in both areas.
 
 Each pixel also has an alpha, from 0 for transparent to 255 for opaque. `alpha` sets
-the one to draw and clear with, as `color` sets the color. It is 255 at first. This
-draws a red disc with nothing around it, for a program that shows the image over
+the alpha to draw and clear with, as `color` sets the color. It is 255 at first. This
+draws a red disc on a transparent background, for a program that shows the image over
 something else:
 
 ```ghul
