@@ -58,7 +58,7 @@ namespace Raster is
             _drawn = _SPANS(width, height)
             _read = _SPANS(width, height)
             _cleared = _SPANS(width, height)
-            _background = 0xFFFFFFu
+            _background = 0xFFFFFFFFu
         si
 
         add(y: int, from: int, to: int) is

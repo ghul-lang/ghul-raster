@@ -30,7 +30,7 @@ namespace Test is
                 if x >= image.width then
                     7ub
                 elif part == 3 then
-                    0ub
+                    image.alpha_at(x, y)
                 else
                     rgb[(y * image.width + x) * 3 + (if red_first then part else 2 - part fi)]
                 fi))
@@ -43,7 +43,9 @@ namespace Test is
         let image = IMAGE(37, 2)
 
         for x in 0..37 do
+            image.alpha(255ub)
             image.set_pixel(x, 0, cast ubyte(x), cast ubyte(100 + x), cast ubyte(200 + x))
+            image.alpha(cast ubyte(x))
             image.set_pixel(x, 1, cast ubyte(250 - x), cast ubyte(150 - x), cast ubyte(50 - x))
         od
 
