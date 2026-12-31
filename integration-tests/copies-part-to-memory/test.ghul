@@ -29,7 +29,7 @@ namespace Test is
                 if x < area.left \/ x >= area.left + area.width \/ (y < area.top \/ y >= area.top + area.height) then
                     7ub
                 elif part == 3 then
-                    0ub
+                    image.alpha_at(x, y)
                 else
                     rgb[(y * image.width + x) * 3 + part]
                 fi))

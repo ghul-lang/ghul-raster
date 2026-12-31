@@ -114,6 +114,9 @@ namespace Raster is
                     if covered > 0.0D then
                         let weight = if covered > 1.0D then 1.0D else covered fi
                         let under = pixel(x, y)
+                        let alpha = _alpha
+
+                        _alpha = _blended_alpha(_pixels[y * width + x], weight)
 
                         set_pixel(
                             x, y,
@@ -121,6 +124,8 @@ namespace Raster is
                             _laid(under.green, green[x] / covered, weight),
                             _laid(under.blue, blue[x] / covered, weight)
                         )
+
+                        _alpha = alpha
 
                         total[x] = 0.0D
                         red[x] = 0.0D

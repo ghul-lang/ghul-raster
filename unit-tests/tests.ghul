@@ -690,7 +690,7 @@ namespace Raster.Tests is
             image.set_pixel(2, 1, 10ub, 20ub, 30ub)
 
             assert pixels.count == 12
-            assert pixels[6] == 0x0A141Eu /\ pixels[5] == 0xFFFFFFu
+            assert pixels[6] == 0xFF0A141Eu /\ pixels[5] == 0xFFFFFFFFu
             assert copy[18] == 255ub
         si
 
@@ -706,8 +706,78 @@ namespace Raster.Tests is
 
             copy.clear()
 
-            assert copy.pixels |> all(p => p == 0xFFFFFFu)
-            assert image.pixels[6] == 0x0A141Eu
+            assert copy.pixels |> all(p => p == 0xFFFFFFFFu)
+            assert image.pixels[6] == 0xFF0A141Eu
+        si
+
+        @Test()
+        Drawing_sets_the_alpha_and_is_opaque_at_first() is
+            let image = IMAGE(40, 40)
+
+            image.color(200ub, 0ub, 0ub)
+            image.disc(20.0D, 20.0D, 10.0D)
+
+            assert image.pixels |> all(p => p >>> 24 == 255u)
+
+            image.alpha(0ub)
+            image.clear(200ub, 0ub, 0ub)
+
+            assert image.pixels |> all(p => p == 0x00C80000u)
+            assert image.current_alpha == 0ub
+
+            image.alpha(255ub)
+            image.clear(200ub, 0ub, 0ub, AREA(0, 0, 2, 2))
+
+            assert image.alpha_at(1, 1) == 255ub /\ image.alpha_at(2, 1) == 0ub
+        si
+
+        // Each way to draw goes over the edge of a pixel, where the alpha is mixed
+        // as the color is. The color is the same everywhere, so it can't change.
+        @Test()
+        The_edge_of_a_shape_mixes_the_alpha() is
+            let draws: Collections.List[(IMAGE) -> void] = [
+                (image: IMAGE) => image.disc(20.3D, 20.0D, 15.0D),
+                (image: IMAGE) => image.fill([(x = 5.3D, y = 4.0D), (x = 35.6D, y = 9.0D), (x = 20.0D, y = 36.2D)]),
+                (image: IMAGE) => (image.stroke(9.3D); image.line(4.0D, 3.0D, 30.0D, 38.0D)),
+                (image: IMAGE) => (let shapes = SHAPES(); shapes.add([(x = 5.3D, y = 4.0D), (x = 35.6D, y = 9.0D), (x = 20.0D, y = 36.2D)], 200ub, 0ub, 0ub); image.fill(shapes)),
+                (image: IMAGE) => image.sans_text(2.0D, 30.0D, 32, "O"),
+                (image: IMAGE) => image.blend(3, 3, 0.5D)
+            ]
+
+            for (i, draw) in draws |> index() do
+                let image = IMAGE(40, 40)
+
+                image.alpha(0ub)
+                image.clear(200ub, 0ub, 0ub)
+                image.alpha(255ub)
+                image.color(200ub, 0ub, 0ub)
+                draw(image)
+
+                assert image.pixels |> all(p => p & 0xFFFFFFu == 0xC80000u) else "{i}: another color"
+                assert image.pixels |> any(p => p >>> 24 > 0u /\ p >>> 24 < 255u) else "{i}: no mixed alpha"
+
+                // The coverage is what the same picture has in black on white.
+                let black = IMAGE(40, 40)
+
+                draw(black)
+
+                for at in 0..1600 do
+                    let alpha = cast int(image.pixels[at] >>> 24)
+
+                    assert Ghul.Math.abs(255 - alpha - cast int(black.pixels[at] & 0xFFu)) <= 1 else "{i}: {at} has {alpha}"
+                od
+            od
+        si
+
+        @Test()
+        Clearing_to_the_same_color_with_another_alpha_sets_each_pixel() is
+            let image = IMAGE(8, 8)
+
+            image.clear(9ub, 9ub, 9ub)
+            image.alpha(0ub)
+            image.clear(9ub, 9ub, 9ub)
+
+            assert image.pixels |> all(p => p == 0x090909u)
         si
 
         @Test()
@@ -856,7 +926,7 @@ namespace Raster.Tests is
                     when 0 then image.clear()
                     when 1 then
                         image.clear(shade, shade, shade)
-                        assert image.pixels |> all(p => p == cast uint(shade) * 0x010101u)
+                        assert image.pixels |> all(p => p == (0xFF000000u | cast uint(shade) * 0x010101u))
                     when 2 then image.clear(shade, 0ub, 9ub, AREA(at(width), at(height), random.next(20), random.next(20)))
                     when 3 then image.line(double(at(width)), double(at(height)), double(at(width)), double(at(height)))
                     when 4 then image.disc(double(at(width)), double(at(height)), double(random.next(9)))

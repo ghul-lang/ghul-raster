@@ -12,7 +12,7 @@ namespace Raster is
         width: int
         height: int
 
-        // The pixels, each as 0x00RRGGBB. A native program holds them in an
+        // The pixels, each as 0xAARRGGBB. A native program holds them in an
         // array, because reading and writing a list takes several times as
         // long.
         @IF.not.llvm()
@@ -58,10 +58,14 @@ namespace Raster is
         _green: ubyte
         _blue: ubyte
 
+        // The alpha being drawn with, in the top byte.
+        _alpha: uint
+
         init(width: int, height: int) is
             self.width = width
             self.height = height
 
+            _alpha = 0xFF000000u
             _pixels = _white(width * height)
             _changes = _CHANGES(width, height)
             _clip_right = width
@@ -144,9 +148,25 @@ namespace Raster is
             _blue = blue
         si
 
+        /// Sets the alpha of what you draw or clear next: 0 for transparent, up to
+        /// 255 for opaque. It is 255 until you call this.
+        ///
+        /// A pixel that you draw gets this alpha along with the color, in place of
+        /// the one that it had. So drawing with an alpha of 0 makes a hole, and
+        /// doesn't leave what is there. At the edge of a shape, a pixel gets a mix of
+        /// both.
+        ///
+        /// Pictures that you write to a file, and `rgb`, leave the alpha out.
+        alpha(value: ubyte) is
+            _alpha = cast uint(value) << 24
+        si
+
         // The color being drawn with.
         current_color: (red: ubyte, green: ubyte, blue: ubyte) =>
             (red = _red, green = _green, blue = _blue)
+
+        /// The alpha being drawn with.
+        current_alpha: ubyte => cast ubyte(_alpha >>> 24)
 
         // A color as a color map gives it.
         color(rgb: (red: ubyte, green: ubyte, blue: ubyte)) is
@@ -179,12 +199,17 @@ namespace Raster is
               green = cast ubyte(value >>> 8),
               blue = cast ubyte(value)))
 
-        _value(red: ubyte, green: ubyte, blue: ubyte) -> uint static =>
-            (cast uint(red) << 16) | (cast uint(green) << 8) | cast uint(blue)
+        /// How opaque a pixel is, from 0 to 255.
+        ///
+        /// - x, y: in pixels of the image, whatever `view` you have set
+        alpha_at(x: int, y: int) -> ubyte => cast ubyte(_pixels[y * width + x] >>> 24)
+
+        _value(red: ubyte, green: ubyte, blue: ubyte) -> uint =>
+            _alpha | (cast uint(red) << 16) | (cast uint(green) << 8) | cast uint(blue)
 
         @IF.not.llvm()
         _white(count: int) -> LIST[uint] static =>
-            repeat(0xFFFFFFu, count) |> LIST()
+            repeat(0xFFFFFFFFu, count) |> LIST()
 
         @IF.llvm()
         _white(count: int) -> ARRAY[uint] static is
@@ -192,7 +217,7 @@ namespace Raster is
                 throw Ghul.ArgumentOutOfRangeException("capacity")
             fi
 
-            return repeat(0xFFFFFFu, count) |> ARRAY()
+            return repeat(0xFFFFFFFFu, count) |> ARRAY()
         si
 
         // Every pixel back to white, as a new image starts, so one image can
@@ -294,15 +319,27 @@ namespace Raster is
 
             _changes.add(y, x, x + 1)
 
+            let at = y * width + x
+
             _set(
-                y * width + x,
-                _value(
-                    _mix(under.red, _red, covered),
-                    _mix(under.green, _green, covered),
-                    _mix(under.blue, _blue, covered)
-                )
+                at,
+                _blended_alpha(_pixels[at], covered) |
+                (cast uint(_mix(under.red, _red, covered)) << 16) |
+                (cast uint(_mix(under.green, _green, covered)) << 8) |
+                cast uint(_mix(under.blue, _blue, covered))
             )
         si
+
+        // The alpha for a pixel that is partly covered, in the top byte. It is
+        // nearly always the same as what is there.
+        _blended_alpha(under: uint, covered: double) -> uint =>
+            (let old = under & 0xFF000000u
+
+             if old == _alpha then
+                 old
+             else
+                 cast uint(_mix(cast ubyte(old >>> 24), cast ubyte(_alpha >>> 24), covered)) << 24
+             fi)
 
         _mix(under: ubyte, over: ubyte, weight: double) -> ubyte =>
             cast ubyte(
@@ -476,7 +513,7 @@ namespace Raster is
         _most(a: double, b: double) -> double static =>
             if a > b then a else b fi
 
-        // Every pixel joined to this one and the color it is, recolored.
+        // Every pixel joined to this one and the color and alpha it is, recolored.
         // Positions are pixels, as they are for `set_pixel`: the region is
         // a property of the image rather than of what the view describes.
         // The region ends at the edge of a clip area.
@@ -485,9 +522,9 @@ namespace Raster is
                 return
             fi
 
-            let start = pixel(x, y)
+            let start = _pixels[y * width + x]
 
-            if start =~ (red = _red, green = _green, blue = _blue) then
+            if start == _value(_red, _green, _blue) then
                 return
             fi
 
@@ -500,7 +537,7 @@ namespace Raster is
 
                 if at.x >= _clip_left /\ at.y >= _clip_top /\
                     at.x < _clip_right /\ at.y < _clip_bottom /\
-                    pixel(at.x, at.y) =~ start
+                    _pixels[at.y * width + at.x] == start
                 then
                     set_pixel(at.x, at.y, _red, _green, _blue)
 
@@ -975,9 +1012,9 @@ namespace Raster is
         si
 
         /// The pixels, a row at a time from the top, without copying them:
-        /// what is drawn later shows in them. Each one is `0x00RRGGBB`, with
-        /// red in the highest of the three bytes that are used. `rgb` gives a
-        /// copy to keep, as separate bytes.
+        /// what is drawn later shows in them. Each one is `0xAARRGGBB`,
+        /// where the highest byte is the alpha, which is 255 for an opaque pixel.
+        /// `rgb` gives a copy of the colors to keep, as separate bytes.
         pixels: uint[] => _pixels
 
         /// A copy of the pixels, three bytes each for red, green and blue, a
@@ -1027,7 +1064,7 @@ namespace Raster is
             _changes.take(reader)
 
         /// Copies the pixels to memory that holds four bytes for each one, as
-        /// a screen's usually does. The fourth byte is set to zero.
+        /// a screen's usually does. The fourth byte is the alpha.
         ///
         /// The memory isn't checked: it has to have room for every row. Only
         /// a native program can use this.
@@ -1080,7 +1117,7 @@ namespace Raster is
 
                 Ghul.Interop.write(
                     to, x * 4,
-                    ((value & 0xFFu) << 16) | (value & 0xFF00u) | (value >>> 16)
+                    ((value & 0xFFu) << 16) | (value & 0xFF00FF00u) | ((value >>> 16) & 0xFFu)
                 )
             od
         si
@@ -1237,7 +1274,8 @@ namespace Raster is
         si
 
         // Does what `blend` does for a pixel of the image, given a weight that
-        // can be very slightly wrong. If that could change the result, this
+        // can be very slightly wrong. If that could change the result, or if the
+        // pixel has another alpha than what is drawn, this
         // leaves the pixel as it is and returns false.
         _lay(at: int, weight: double) -> bool is
             if weight <= 0.0D then
@@ -1246,6 +1284,11 @@ namespace Raster is
 
             let covered = Ghul.Math.min(weight, 1.0D)
             let under = _pixels[at]
+
+            if (under & 0xFF000000u) != _alpha then
+                return false
+            fi
+
             let red = _laid(under >>> 16, _red, covered)
             let green = _laid(under >>> 8, _green, covered)
             let blue = _laid(under, _blue, covered)
